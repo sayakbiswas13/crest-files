@@ -46,6 +46,23 @@ const COPYDATA_OPEN_PATH: usize = 0x426F_6C74; // "Bolt"
 /// The default global hotkey, shown in the UI.
 pub const HOTKEY_LABEL: &str = "Win+Shift+E";
 
+/// How the Recycle Bin is named on a command line: the shell's own name for it. `--bin` means the same.
+pub const BIN_NAME: &str = "::{645FF040-5081-101B-9F08-00AA002F954E}";
+
+/// Whether a command-line word asks for the Recycle Bin: `--bin`, or the shell's name for it with or
+/// without `shell:` in front, in any letter case.
+pub fn asks_for_bin(word: &str) -> bool {
+    let word = word.trim();
+    let word = if word.get(..6).is_some_and(|start| start.eq_ignore_ascii_case("shell:")) {
+        &word[6..]
+    } else {
+        word
+    };
+    word.eq_ignore_ascii_case("--bin")
+        || word.eq_ignore_ascii_case(BIN_NAME)
+        || word.eq_ignore_ascii_case("RecycleBinFolder")
+}
+
 pub enum Event {
     /// The main window was shown; `requested` is when the hotkey or click arrived.
     Shown {
@@ -53,6 +70,8 @@ pub enum Event {
         shown: Instant,
     },
     OpenPath(PathBuf),
+    /// Another program (the dock, a shortcut) asked for the Recycle Bin page.
+    OpenBin,
     /// Another program asked to have this file shown in its folder.
     Reveal(PathBuf),
     HotkeyUnavailable,
@@ -206,6 +225,67 @@ pub fn hide_main() {
     }
 }
 
+/// Ticks of the resident timer (3 s each) with no window on the screen before the app rests.
+const REST_AFTER_TICKS: u32 = 4;
+
+/// Whether to rest now: once, after the app has had no window on the screen for
+/// `REST_AFTER_TICKS` ticks in a row. Any window on the screen starts the count again.
+fn rest_due(on_screen: bool, away_ticks: &mut u32) -> bool {
+    if on_screen {
+        *away_ticks = 0;
+        return false;
+    }
+    *away_ticks = away_ticks.saturating_add(1);
+    *away_ticks == REST_AFTER_TICKS
+}
+
+/// Whether any window of this process is visible and not minimised.
+pub(crate) fn any_window_on_screen() -> bool {
+    use windows::Win32::System::Threading::GetCurrentProcessId;
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId};
+    use windows::core::BOOL;
+    unsafe extern "system" fn each(hwnd: HWND, found: LPARAM) -> BOOL {
+        // SAFETY: `found` is the address of the bool below, alive for the whole enumeration.
+        unsafe {
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            if pid == GetCurrentProcessId() && IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool() {
+                *(found.0 as *mut bool) = true;
+                return BOOL(0); // Stop: one is enough.
+            }
+        }
+        BOOL(1)
+    }
+    let mut found = false;
+    // SAFETY: the callback only writes the bool it is handed. Stopping early reports an error, which is expected.
+    unsafe {
+        let _ = EnumWindows(Some(each), LPARAM(&mut found as *mut bool as isize));
+    }
+    found
+}
+
+/// Closed to the tray or minimised for a while, the app hands the memory it is not using back
+/// to Windows: `SetProcessWorkingSetSize` with both sizes -1 "removes as many pages as possible
+/// from the working set"; they come back as they are touched. What the app keeps (its private
+/// bytes) does not change. Runs on the resident thread's own 3 s timer; never in a measurement run.
+/// <https://learn.microsoft.com/windows/win32/api/memoryapi/nf-memoryapi-setprocessworkingsetsize>
+fn rest_when_away() {
+    use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
+    static AWAY_TICKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    if crate::perf::enabled() {
+        return;
+    }
+    let mut ticks = AWAY_TICKS.load(Ordering::Relaxed);
+    let due = rest_due(any_window_on_screen(), &mut ticks);
+    AWAY_TICKS.store(ticks, Ordering::Relaxed);
+    if due {
+        // SAFETY: the pseudo-handle of this process; both sizes -1 is the documented request.
+        unsafe {
+            let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
+        }
+    }
+}
+
 /// Removes the tray icon and ends the resident thread.
 pub fn shutdown() {
     let hwnd = TRAY_HWND.load(Ordering::Relaxed);
@@ -229,6 +309,7 @@ fn bring_to_front(hwnd: HWND) {
     use windows::Win32::UI::WindowsAndMessaging::{BringWindowToTop, GetWindowThreadProcessId, SwitchToThisWindow};
     // SAFETY: plain Win32 calls on our own valid window; the two thread ids come
     // from the system, and the attachment is undone before returning.
+    let began = Instant::now();
     let how = unsafe {
         let in_front = || GetForegroundWindow() == hwnd;
         let _ = SetForegroundWindow(hwnd);
@@ -266,11 +347,31 @@ fn bring_to_front(hwnd: HWND) {
                 if !in_front() {
                     SwitchToThisWindow(hwnd, true);
                 }
-                if in_front() { "input" } else { "failed" }
+                if in_front() {
+                    "input"
+                } else {
+                    // Windows will not give this process the foreground. The window must
+                    // still be SEEN at once: without this it opens behind the others and
+                    // looks as if nothing happened for seconds. Topmost and back again puts
+                    // it above every ordinary window without asking for the foreground
+                    // (docs for SetWindowPos: HWND_NOTOPMOST "places the window above all
+                    // non-topmost windows"); the first click on it then makes it active.
+                    use windows::Win32::UI::WindowsAndMessaging::{
+                        HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos,
+                    };
+                    let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+                    let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, flags);
+                    let _ = SetWindowPos(hwnd, Some(HWND_NOTOPMOST), 0, 0, 0, 0, flags);
+                    "raised"
+                }
             }
         }
     };
-    bolt_core::diag::log(&format!("bring-to-front {how}"));
+    // How long it took is kept too: attaching to a busy foreground app can hold this up.
+    bolt_core::diag::log(&format!(
+        "bring-to-front {how} {:.0}ms",
+        began.elapsed().as_secs_f64() * 1000.0
+    ));
 }
 
 fn show_main() {
@@ -366,7 +467,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
     match msg {
         WM_HOTKEY if wparam.0 as i32 == HOTKEY_ID => toggle_main(),
         WM_HOTKEY if wparam.0 as i32 == HOTKEY_WIN_E => show_main(),
-        WM_TIMER if wparam.0 == TIMER_WIN_E => sync_win_e(hwnd),
+        WM_TIMER if wparam.0 == TIMER_WIN_E => {
+            sync_win_e(hwnd);
+            rest_when_away();
+        }
         WM_BOLT_SHOW => show_main(),
         WM_BOLT_HIDE => hide_main(),
         WM_TRAY => match lparam.0 as u32 & 0xFFFF {
@@ -386,7 +490,9 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
                 let wide = unsafe { std::slice::from_raw_parts(data.lpData as *const u16, len) };
                 let path = PathBuf::from(std::ffi::OsString::from_wide(wide));
                 bolt_core::diag::log(&format!("open-request path={path:?}"));
-                if path.is_absolute() {
+                if asks_for_bin(&path.to_string_lossy()) {
+                    send(Event::OpenBin);
+                } else if path.is_absolute() {
                     send(Event::OpenPath(path));
                 }
             }
@@ -480,5 +586,46 @@ fn app_icon() -> windows::Win32::UI::WindowsAndMessaging::HICON {
         LoadIconW(Some(module.into()), PCWSTR(1 as _))
             .or_else(|_| LoadIconW(None, IDI_APPLICATION))
             .unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_recycle_bin_is_asked_for_by_flag_or_by_the_shells_name() {
+        for word in [
+            "--bin",
+            "::{645FF040-5081-101B-9F08-00AA002F954E}",
+            "::{645ff040-5081-101b-9f08-00aa002f954e}",
+            "shell:RecycleBinFolder",
+            "shell:::{645FF040-5081-101B-9F08-00AA002F954E}",
+        ] {
+            assert!(asks_for_bin(word), "{word}");
+        }
+        for word in [
+            "--tray",
+            r"C:\Users",
+            "",
+            "shell:Downloads",
+            "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}",
+        ] {
+            assert!(!asks_for_bin(word), "{word}");
+        }
+    }
+
+    #[test]
+    fn the_app_rests_once_after_a_while_away_and_again_after_the_next_visit() {
+        let mut ticks = 0;
+        // On the screen: never.
+        assert!(!rest_due(true, &mut ticks));
+        // Away: only at the fourth tick, and not again while it stays away.
+        let fired: Vec<bool> = (0..8).map(|_| rest_due(false, &mut ticks)).collect();
+        assert_eq!(fired, [false, false, false, true, false, false, false, false]);
+        // Shown for a moment, then away again: it rests again.
+        assert!(!rest_due(true, &mut ticks));
+        let fired: Vec<bool> = (0..4).map(|_| rest_due(false, &mut ticks)).collect();
+        assert_eq!(fired, [false, false, false, true]);
     }
 }

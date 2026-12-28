@@ -691,3 +691,6 @@ pub const PERF_SCROLL_MIN_ROWS: usize = 1000;
 pub const MOUNTABLE: [&str; 4] = ["iso", "img", "vhd", "vhdx"];
 /// Media that plays with a picture; other media gets the small player.
 pub const VIDEO_TYPES: [&str; 9] = ["mp4", "mkv", "mov", "avi", "wmv", "webm", "m4v", "mpg", "mpeg"];
+
+/// How often the drives (free space, labels, which exist) are read again while a window is on the screen.
+pub const DRIVES_REFRESH: std::time::Duration = std::time::Duration::from_secs(3);

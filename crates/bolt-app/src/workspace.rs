@@ -750,6 +750,29 @@ impl Workspace {
         });
 
         let (watch_tx, watch_rx) = async_channel::unbounded::<u64>();
+        // Drives: free space, labels and which drives exist are read again every few seconds while a
+        // window is on the screen (Windows sends no notice when free space changes), off the UI thread,
+        // and the views are redrawn only when something differs. Hidden in the tray it reads nothing.
+        let drives_task = cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor().timer(theme::DRIVES_REFRESH).await;
+                let found = cx
+                    .background_executor()
+                    .spawn(async { resident::any_window_on_screen().then(bolt_core::places::drives) })
+                    .await;
+                let Some(found) = found else { continue };
+                let updated = this.update(cx, |this, cx| {
+                    if this.places_loaded && this.drives != found {
+                        this.drives = found;
+                        cx.notify();
+                    }
+                });
+                if updated.is_err() {
+                    break;
+                }
+            }
+        });
+
         let watch_task = cx.spawn_in(window, async move |this, cx| {
             while let Ok(tab_id) = watch_rx.recv().await {
                 if this
@@ -907,10 +930,25 @@ impl Workspace {
             focus_only: false,
             unsettled: false,
             _subscriptions: subscriptions,
-            _tasks: vec![places_task, notice_task, watch_task, resident_task, ops_task],
+            _tasks: vec![
+                places_task,
+                notice_task,
+                watch_task,
+                resident_task,
+                ops_task,
+                drives_task,
+            ],
         };
         perf::mark("workspace_built");
+        // Started for the Recycle Bin: an ordinary first tab, showing the bin's page.
+        let start_bin = start
+            .as_ref()
+            .is_some_and(|p| resident::asks_for_bin(&p.to_string_lossy()));
+        let start = start.filter(|_| !start_bin);
         this.open_tab(start.unwrap_or_else(home_dir), window, cx);
+        if start_bin {
+            this.show_bin(cx);
+        }
         this.list_focus.focus(window, cx);
         if let Some(target) = perf::warm_navigation_target() {
             // Benchmark mode: navigate once startup work has settled.
@@ -936,6 +974,20 @@ impl Workspace {
                         ));
                     });
                 }
+            }
+            resident::Event::OpenBin => {
+                // A tab already on the bin is shown and read again; otherwise the bin gets a tab of its own.
+                match self.tabs.iter().position(|tab| tab.bin) {
+                    Some(ix) => {
+                        self.activate_tab(ix, window, cx);
+                        self.refresh_bin(cx);
+                    }
+                    None => {
+                        self.open_tab(home_dir(), window, cx);
+                        self.show_bin(cx);
+                    }
+                }
+                cx.notify();
             }
             resident::Event::OpenPath(path) => {
                 // A folder that already has a tab is shown there instead of opening it again.

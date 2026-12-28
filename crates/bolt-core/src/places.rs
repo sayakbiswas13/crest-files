@@ -104,7 +104,7 @@ pub enum DriveKind {
     Unknown,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Drive {
     pub root: PathBuf,
     /// "C:"

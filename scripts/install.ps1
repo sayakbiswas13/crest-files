@@ -49,7 +49,18 @@ if ($running.Count -gt 0) {
     $running | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
     Write-Host "Closed the running copy so it can be updated"
 }
-Copy-Item -LiteralPath $Source -Destination $exe -Force
+# Windows can hold the file for a moment after the process has gone (seen twice on one PC): try for 10 s.
+$copied = $false
+foreach ($try in 1..40) {
+    try {
+        Copy-Item -LiteralPath $Source -Destination $exe -Force
+        $copied = $true
+        break
+    } catch {
+        Start-Sleep -Milliseconds 250
+    }
+}
+if (-not $copied) { throw "Could not replace '$exe': it is still in use." }
 Write-Host "Installed $exe"
 
 New-Item -ItemType Directory -Force -Path $StartMenuDir | Out-Null

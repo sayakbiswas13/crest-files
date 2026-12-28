@@ -26,7 +26,15 @@ fn main() {
     // Optional arguments: the folder to open, and `--tray` to start hidden in the
     // tray (used when starting with Windows, so the first open is instant).
     let tray = std::env::args_os().skip(1).any(|a| a == "--tray");
-    let start: Option<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).find(|p| p.is_absolute());
+    // `--bin` (or the shell's name for the Recycle Bin) asks for the Recycle Bin page instead of a folder.
+    let bin = std::env::args_os()
+        .skip(1)
+        .any(|a| resident::asks_for_bin(&a.to_string_lossy()));
+    let start: Option<PathBuf> = if bin {
+        Some(PathBuf::from(resident::BIN_NAME))
+    } else {
+        std::env::args_os().skip(1).map(PathBuf::from).find(|p| p.is_absolute())
+    };
 
     // A second launch only wakes the resident instance (benchmarks run standalone).
     if !perf::enabled() && resident::hand_off_to_running_instance(start.as_ref()) {

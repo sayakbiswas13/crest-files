@@ -1,9 +1,10 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+exclude = ["vendor"]
 
 [workspace.package]
-version = "0.1.9"
+version = "0.1.10"
 edition = "2024"
 publish = false
 
@@ -26,3 +27,7 @@ inherits = "release"
 lto = false
 codegen-units = 16
 incremental = true
+
+# GPUI's Windows layer with one change of ours: see vendor/README.md.
+[patch.crates-io]
+gpui_platform_windows = { path = "vendor/gpui_platform_windows" }

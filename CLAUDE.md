@@ -343,3 +343,70 @@ not done or not verified. Things worth knowing before changing code:
 - Do not add a dependency without checking it is needed, maintained and does not pull in a second `windows` version.
 - `unsafe` only at Win32/COM boundaries, each block with a `// SAFETY:` comment.
 - Report honestly: failing tests, unmeasured targets and skipped work are stated as such.
+
+## "Opens a few seconds late after some time" (2026-12-28, reported by the user)
+
+- Cause, read from the app's own `events.log` (`%APPDATA%\Rusty Files`): of the last twelve real opens five were
+  "bring-to-front failed" and the rest needed a fallback; one failure is followed by a second try 10 s later. The
+  window was shown at once but BEHIND the other windows. Rusty Files is the first pin on the user's Crest Dock; with
+  the window closed to the tray the dock starts `rusty-files.exe`, and neither the dock (never the foreground
+  program) nor the copy it starts has the right to take the foreground, so `AllowSetForegroundWindow(pid)` in
+  `hand_off_to_running_instance` gives nothing away.
+- Ruled out by measurement: drawing (restore from minimised 26-34 ms to the first frame, 200 ms complete), the
+  hand-over launch (22-45 ms), memory (16 GB free), the disk (one NVMe SSD), the 30-minute index refresh (no index
+  file exists: search was never opened). A "2,196 ms" reading by posted SC_RESTORE after 20 idle minutes was the same
+  thing: the window restored behind the app in front (one frame changed, minimising it changed nothing).
+- Fix here (`resident::bring_to_front`): when every way of taking the foreground is refused, the window is put above
+  all ordinary windows without activation (topmost, then not topmost) and the log says "raised" instead of "failed".
+  Each line now ends with how long it took. Fix in Crest Dock: it calls `AllowSetForegroundWindow(ASFW_ANY)` just
+  before it starts anything (`dock-system/src/shell.rs::pass_foreground`).
+- After installing both: shown from the tray by a message from a background program with another app in front:
+  "attached 21ms", then "plain 0ms" twice; first frame 34 ms. NOT proven: a real click on the dock's icon after a long
+  rest (pointer tests never click the user's real apps); the "raised" path was not exercised (no failure could be
+  forced); no regression test (it needs a foreground refusal). Read `events.log` after a few days: "failed" must
+  not appear again, and "raised" says how often Windows still refuses.
+- While minimised the process uses about 0.3% of a core: GPUI's vsync thread invalidates every window on every
+  refresh even when minimised (`gpui_platform_windows` `begin_vsync_thread`). Not changed.
+- `scripts/diag/open-watch.ps1 [-Hours N]` (read-only) records each time a window of the running app comes onto the
+  screen and whether its thread answered. Crest Dock has `reacttime.exe post HWND MSG ...` (frames after a posted
+  message; the resident window takes 32770 show / 32771 hide) and `stacksnap.exe PID SECONDS --hwnd H` (where a
+  thread is, every few ms).
+- `scripts/install.ps1` failed once with "file in use" right after closing the running copy (run again: fine). It
+  does not start the app afterwards: `Start-Process ...\rusty-files.exe -ArgumentList '--tray'`.
+
+## Lighter while away (2026-12-28, the user: "make rusty files lighter while minimised")
+
+- Measured hidden in the tray before: 78 MB in use, 69-71 MB private, 0.5-1% of one core (141-297 ms in 30 s).
+- Memory: `resident::rest_when_away` (on the resident thread's existing 3 s timer, never in a perf run): after four
+  ticks in a row with no window of the process visible and not minimised, `SetProcessWorkingSetSize(-1, -1)` once;
+  any window on the screen starts the count again (`rest_due`, unit tested). After: 4-5 MB in use at rest (Task
+  Manager's "Memory" 2.2 MB); private bytes unchanged at 71 MB. An open grows it to about 32 MB and it is back
+  under 4 MB 20 s after hiding. Opens from the tray after a rest: first frame 39 ms (the first ever), then 6 and
+  8 ms (one run each; the region had other movement in it, so read these as "no slower", not as exact).
+- Processor: `stacksnap` with the PDB showed all of it in GPUI's `begin_vsync_thread` (`gpui_platform_windows`):
+  `DwmFlush` 144 times a second, a device-state check and `RedrawWindow` for every window, hidden or not, plus an
+  NVIDIA driver thread. The user chose "Patch GPUI": `vendor/gpui_platform_windows` (0.3.0, Apache-2.0) through
+  `[patch.crates-io]`, changes marked `RUSTY FILES PATCH` and described in `vendor/README.md`: with no window
+  presentable the thread waits 50 ms between looks (or until a window gets WM_SHOWWINDOW / WM_SIZE /
+  WM_WINDOWPOSCHANGED) and checks the device on every 20th look. Measured hidden (thread times, coarse: 15.6 ms
+  steps): 141-297 ms in 30 s before; 156 ms in 60 s with the 50 ms wait; 375 ms in 120 s with the rarer device
+  check; 47 ms in 60 s with the final build (one reading each; the last may be luck, call it "about a third or less").
+- Opening with the patch: first open after a start 34-53 ms to the first frame, then a frame every 7 ms to 287 ms
+  (Windows' own opening animation), then one last change at 385 ms; before the patch the last change came at
+  319-330 ms. Later opens 7-10 ms (6-8 before). The wake-on-show did not move that last change, so what it is was
+  NOT found; the region read also had another app's movement in it. Not seen: resize, a second window, switching
+  virtual desktops (uncloaking sends no message: up to 50 ms before pacing resumes), device loss while hidden.
+- 118 tests pass, clippy clean. When GPUI is updated the vendored copy must be redone (steps in `vendor/README.md`).
+- `scripts/install.ps1` now retries the copy for 10 s: twice the file was still held just after the old copy was
+  closed. It still does not start the app.
+
+## 0.1.10 (2026-12-28): the Recycle Bin from outside, drives kept current
+
+- `--bin`, or the shell's name for the bin (`::{645FF040-...}`, with or without `shell:`, or
+  `shell:RecycleBinFolder`), as an argument opens the Recycle Bin page (`resident::asks_for_bin`, unit tested):
+  at start in the first tab, through the hand-off as `Event::OpenBin` (a tab already on the bin is shown and read
+  again, otherwise a new tab). Crest Dock's bin icon uses this: the shell opens the bin in File Explorer whatever
+  the folder verb says, so the dock runs the folder verb's program with the bin's name.
+- Drives were read once at start, so free space never changed (the user saw 46.8 GB with 93 GB free). Now
+  `drives_task` reads them again every `theme::DRIVES_REFRESH` (3 s) while a window is on the screen, off the UI
+  thread, and redraws only when something differs. Windows sends no notice for free space; hidden, nothing is read.

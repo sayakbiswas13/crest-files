@@ -745,7 +745,7 @@ dependencies = [
 
 [[package]]
 name = "bolt-app"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "async-channel",
  "bolt-core",
@@ -759,7 +759,7 @@ dependencies = [
 
 [[package]]
 name = "bolt-bench"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "bolt-core",
  "tempfile",
@@ -767,7 +767,7 @@ dependencies = [
 
 [[package]]
 name = "bolt-core"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "tempfile",
  "windows 0.62.2",
@@ -776,7 +776,7 @@ dependencies = [
 
 [[package]]
 name = "bolt-index"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "tempfile",
  "windows 0.62.2",
@@ -784,7 +784,7 @@ dependencies = [
 
 [[package]]
 name = "bolt-service"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "bolt-index",
  "tempfile",
@@ -2838,8 +2838,6 @@ dependencies = [
 [[package]]
 name = "gpui_platform_windows"
 version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95287a8a84146797f782a341fabb59650cb433cb24c5b02711406c3a5b30b700"
 dependencies = [
  "accesskit 0.24.1",
  "accesskit_windows 0.34.0",

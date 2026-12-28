@@ -453,3 +453,6 @@ not done or not verified. Things worth knowing before changing code:
   seeing it move up next time (the counting is unit tested only); several items selected; the light theme.
 - The README's menu picture and the demo's menu frame were retaken with the new menu the same day (demo folder
   made again for it and deleted).
+- Light theme seen the same way afterwards (four captures: folder and file, first menu and "More options"): all
+  rows and other apps' pictures read clearly. Not checked in either theme: scrolling a "More options" list that is
+  taller than the window.

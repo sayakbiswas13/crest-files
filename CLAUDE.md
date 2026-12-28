@@ -422,5 +422,9 @@ not done or not verified. Things worth knowing before changing code:
   there (unit tested); `install.ps1` first undoes what the old name set (folder verb, Win+E, sign-in entry),
   removes the old program and shortcut, and keeps the choices (default file manager, start with Windows).
   The only places the old name may still appear are those two and the README's note.
-- Banner and social image were retitled in place (no source for them is kept); the other screenshots and the
-  demo still show a demo folder called RustyFilesDemo.
+- Banner and social image were retitled in place (no source for them is kept). The eight screenshots and the
+  demo were retaken the same day with `scripts/diag/retake-shots.ps1` (the real program on a made-up demo folder,
+  scratch settings, keys sent only while its window is in front; the installed copy must be closed first). The
+  demo is now nine stills, not a recorded clip. Found on the way: Ctrl+Shift+digit (the view shortcuts) does not
+  arrive through SendKeys, so the grid is set as a saved setting; a background script needs a key press of its
+  own before `SetForegroundWindow` is honoured.

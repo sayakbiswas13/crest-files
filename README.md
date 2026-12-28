@@ -28,7 +28,7 @@ It is a normal native program: the interface is drawn on the GPU with [GPUI](htt
 (Direct3D 11 and DirectWrite). No Electron, no web view, no telemetry, no admin rights.
 
 <p align="center">
-  <img src="docs/images/demo.gif" width="820" alt="Moving through a folder, opening the icon grid and preview panel, searching, and the right-click menu">
+  <img src="docs/images/demo.gif" width="820" alt="A tour in stills: the details list, the right-click menu, the icon grid, the preview panel, search, dual pane, settings and the light theme">
 </p>
 
 ## Download and install

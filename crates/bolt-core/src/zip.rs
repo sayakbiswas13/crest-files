@@ -344,7 +344,7 @@ pub fn extract_items_with(
 
 /// The folder files opened from inside archives are unpacked into.
 pub fn unpack_root() -> PathBuf {
-    std::env::temp_dir().join("Rusty Files")
+    std::env::temp_dir().join("Crest Files")
 }
 
 /// Removes this app's unpacked copies under `root` that are older than `older_than`: only folders

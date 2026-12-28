@@ -8,7 +8,7 @@ $env:BOLT_PERF_EXIT = "1"
 $env:BOLT_PERF_NAV = $Folder
 # Settings go to a temporary folder so a measurement never touches your own.
 $config = Join-Path $env:TEMP "bolt-measure-config-$PID"
-$env:RUSTY_FILES_CONFIG_DIR = $config
+$env:CREST_FILES_CONFIG_DIR = $config
 $texts = @()
 for ($i = 0; $i -lt $Runs; $i++) {
     Remove-Item $out -ErrorAction SilentlyContinue
@@ -17,7 +17,7 @@ for ($i = 0; $i -lt $Runs; $i++) {
     $texts += (Get-Content $out -Raw)
 }
 Remove-Item $out -ErrorAction SilentlyContinue
-Remove-Item Env:BOLT_PERF_OUT, Env:BOLT_PERF_EXIT, Env:BOLT_PERF_NAV, Env:RUSTY_FILES_CONFIG_DIR
+Remove-Item Env:BOLT_PERF_OUT, Env:BOLT_PERF_EXIT, Env:BOLT_PERF_NAV, Env:CREST_FILES_CONFIG_DIR
 if ($config.StartsWith($env:TEMP)) { Remove-Item -LiteralPath $config -Recurse -Force -ErrorAction SilentlyContinue }
 function Stat($name, $pattern) {
     $s = $texts | ForEach-Object { $m = [regex]::Match($_, $pattern); if ($m.Success) { [double]$m.Groups[1].Value } } | Sort-Object

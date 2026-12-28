@@ -211,7 +211,7 @@ mod tests {
         let own: Vec<String> = list()
             .unwrap()
             .into_iter()
-            .filter(|i| i.name.starts_with("rusty-files-bin-test-") && i.name.ends_with(".txt") && i.size == 8)
+            .filter(|i| i.name.starts_with("crest-files-bin-test-") && i.name.ends_with(".txt") && i.size == 8)
             .map(|i| i.id)
             .collect();
         println!("leftovers: {}", own.len());
@@ -224,7 +224,7 @@ mod tests {
     #[ignore = "puts one temp file of its own into the real Recycle Bin"]
     fn own_file_round_trip() {
         let tmp = tempfile::tempdir().unwrap();
-        let name = format!("rusty-files-bin-test-{}.txt", std::process::id());
+        let name = format!("crest-files-bin-test-{}.txt", std::process::id());
         let file = tmp.path().join(&name);
         assert!(file.starts_with(tmp.path()));
         let mine = |items: Vec<BinItem>| -> Vec<BinItem> { items.into_iter().filter(|i| i.name == name).collect() };

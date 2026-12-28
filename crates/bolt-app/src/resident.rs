@@ -28,8 +28,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, w};
 
-const CLASS_NAME: PCWSTR = w!("RustyFilesResidentWindow");
-const MUTEX_NAME: PCWSTR = w!("Local\\RustyFiles.SingleInstance");
+const CLASS_NAME: PCWSTR = w!("CrestFilesResidentWindow");
+const MUTEX_NAME: PCWSTR = w!("Local\\CrestFiles.SingleInstance");
 const WM_TRAY: u32 = WM_APP + 1;
 /// Show the main window (sent by a second launch, and by benchmarks).
 pub const WM_BOLT_SHOW: u32 = WM_APP + 2;
@@ -438,9 +438,9 @@ fn show_menu(hwnd: HWND) {
     // SAFETY: the menu is created, used and destroyed here on the window's own thread.
     unsafe {
         let Ok(menu) = CreatePopupMenu() else { return };
-        let _ = AppendMenuW(menu, MF_STRING, MENU_OPEN, w!("Open Rusty Files"));
+        let _ = AppendMenuW(menu, MF_STRING, MENU_OPEN, w!("Open Crest Files"));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-        let _ = AppendMenuW(menu, MF_STRING, MENU_QUIT, w!("Quit Rusty Files"));
+        let _ = AppendMenuW(menu, MF_STRING, MENU_QUIT, w!("Quit Crest Files"));
         let mut pt = POINT::default();
         let _ = GetCursorPos(&mut pt);
         // Required so the menu closes when the user clicks elsewhere.
@@ -545,7 +545,7 @@ fn run() {
         let Ok(hwnd) = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             CLASS_NAME,
-            w!("Rusty Files"),
+            w!("Crest Files"),
             WINDOW_STYLE(0),
             0,
             0,

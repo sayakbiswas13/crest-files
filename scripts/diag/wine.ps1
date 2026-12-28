@@ -13,5 +13,5 @@ $stamp = Get-Date
 Start-Process explorer.exe "shell:::$clsid"
 Start-Sleep 3
 "--- explorer shell:::CLSID -> Explorer windows before/after: $before / $(Count-Explorer)"
-"--- rusty-files processes started since: " + @(Get-Process rusty-files -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -gt $stamp }).Count
-"--- rusty-files running: " + @(Get-Process rusty-files -ErrorAction SilentlyContinue).Count
+"--- crest-files processes started since: " + @(Get-Process crest-files -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -gt $stamp }).Count
+"--- crest-files running: " + @(Get-Process crest-files -ErrorAction SilentlyContinue).Count

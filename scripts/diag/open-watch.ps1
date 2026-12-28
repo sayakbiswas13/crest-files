@@ -1,5 +1,5 @@
 # Read-only recorder for "the window opens late after sitting idle".
-# Watches the running Rusty Files: each time one of its windows comes onto the
+# Watches the running Crest Files: each time one of its windows comes onto the
 # screen (restored, shown, or brought to the front) it records, for the next 8
 # seconds, how long the window's thread did not answer, and what the process
 # did meanwhile (processor time, page faults, bytes read from disk).
@@ -70,7 +70,7 @@ function Note($text) { Add-Content $Log ("{0}  {1}" -f (Get-Date -Format 'yyyy-M
 Note "watch started for $Hours hours"
 $end = (Get-Date).AddHours($Hours); $state = @{}; $away = @{}
 while ((Get-Date) -lt $end) {
-  $p = Get-Process rusty-files -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1
+  $p = Get-Process crest-files -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1
   if (-not $p) { Start-Sleep -Seconds 2; continue }
   foreach ($h in [OW]::Windows([uint32]$p.Id)) {
     $now = [OW]::State($h); $key = "$h"

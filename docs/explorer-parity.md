@@ -1,11 +1,11 @@
-# Rusty Files vs Windows 11 File Explorer
+# Crest Files vs Windows 11 File Explorer
 
 Audit of 2026-12-24, taken from the code. **Yes** = works, **Partial** = there but incomplete, **No** = missing.
 "Not checked" in the notes means the code exists but I have not seen it work on screen.
 
 ## 1. Window, tabs and layout
 
-| Explorer feature | Rusty Files | Notes |
+| Explorer feature | Crest Files | Notes |
 |---|---|---|
 | Tabs (Ctrl+T, Ctrl+W, Ctrl+Tab) | Yes | |
 | Middle-click a tab to close it | Yes | |
@@ -24,7 +24,7 @@ Audit of 2026-12-24, taken from the code. **Yes** = works, **Partial** = there b
 
 ## 2. Navigation
 
-| Explorer feature | Rusty Files | Notes |
+| Explorer feature | Crest Files | Notes |
 |---|---|---|
 | Back / Forward / Up (Alt+Left, Alt+Right, Alt+Up, Backspace) | Yes | |
 | Back/forward history dropdown | Yes | right-click Back or Forward |
@@ -46,7 +46,7 @@ Audit of 2026-12-24, taken from the code. **Yes** = works, **Partial** = there b
 
 ## 3. Views and layout of files
 
-| Explorer feature | Rusty Files | Notes |
+| Explorer feature | Crest Files | Notes |
 |---|---|---|
 | Details (list) view | Yes | |
 | Icons (grid) with thumbnails | Yes | one size |
@@ -65,7 +65,7 @@ Audit of 2026-12-24, taken from the code. **Yes** = works, **Partial** = there b
 
 ## 4. Selecting
 
-| Explorer feature | Rusty Files | Notes |
+| Explorer feature | Crest Files | Notes |
 |---|---|---|
 | Click, Ctrl+click, Shift+click | Yes | |
 | Arrow keys, Shift+arrows, Home/End, PageUp/PageDown | Yes | |
@@ -77,7 +77,7 @@ Audit of 2026-12-24, taken from the code. **Yes** = works, **Partial** = there b
 
 ## 5. File operations
 
-| Explorer feature | Rusty Files | Notes |
+| Explorer feature | Crest Files | Notes |
 |---|---|---|
 | Open (Enter, double-click) | Yes | |
 | Open with… | Yes | item menu > Open with…: Windows' own chooser. The entry was not clicked in a test (it opens a system dialog) |
@@ -111,7 +111,7 @@ Audit of 2026-12-24, taken from the code. **Yes** = works, **Partial** = there b
 
 ## 6. Context menu
 
-| Explorer feature | Rusty Files | Notes |
+| Explorer feature | Crest Files | Notes |
 |---|---|---|
 | Modern short menu with icon strip | Yes | own design |
 | Entries from other apps (7-Zip, VS Code…) | Yes | under "More options", with icons |
@@ -123,7 +123,7 @@ Audit of 2026-12-24, taken from the code. **Yes** = works, **Partial** = there b
 
 ## 7. Search
 
-| Explorer feature | Rusty Files | Notes |
+| Explorer feature | Crest Files | Notes |
 |---|---|---|
 | Search this folder (Ctrl+F, Ctrl+E, F3) | Yes | filters the folder by name; `*` and `?` wildcards match whole names (`*.txt`) |
 | Search everywhere | Yes | Ctrl+K, instant index |
@@ -133,7 +133,7 @@ Audit of 2026-12-24, taken from the code. **Yes** = works, **Partial** = there b
 
 ## 8. Preview and details
 
-| Explorer feature | Rusty Files | Notes |
+| Explorer feature | Crest Files | Notes |
 |---|---|---|
 | Image and text preview | Yes | |
 | PDF, Office, video, audio preview | Partial | PDF: any page drawn by Windows' own reader, with previous/next buttons (seen on a 3-page PDF). Word, PowerPoint, Excel, OpenDocument: text only. Old .doc/.xls/.ppt and .rtf: text through Windows' search filter (seen on an .rtf; the others not tried). Video and audio: the system's frame or cover, length and frame size, and Play (preview panel button or item menu), which plays the video inside the preview panel itself through Windows' Media Foundation (an MP4 seen playing there); a click on the picture pauses, Stop or selecting another file ends it, and the picture hides while a menu or dialog is open. Under the picture: pause, a seek bar with times, and a volume bar (press or drag; pause, seek and volume seen working on an MP4). Audio plays with the same controls and no picture (a WAV seen playing, muted). Formats without a Windows decoder do not play. |
@@ -142,7 +142,7 @@ Audit of 2026-12-24, taken from the code. **Yes** = works, **Partial** = there b
 
 ## 9. Settings (Folder Options)
 
-| Explorer feature | Rusty Files | Notes |
+| Explorer feature | Crest Files | Notes |
 |---|---|---|
 | Open to Home / This PC / a folder | Yes | Settings: last tabs, Home, or the user folder (Home start seen with the default settings; the user-folder choice not exercised) |
 | Single- or double-click to open | Yes | Settings: Open items with one click; not clicked through in a test |
@@ -178,7 +178,7 @@ opens (Home by default, or the current folder), keep running in the tray when cl
 show or hide the status bar. Seen on screen: a new tab opening Home and the options in the sheet. Not exercised:
 quitting on close, hiding the status bar, starting on the user folder.
 
-## 11. What Rusty Files already has that Explorer does not
+## 11. What Crest Files already has that Explorer does not
 
 1. Dual pane (Ctrl+Shift+S, F6 to move between panes)
 2. Miller columns view

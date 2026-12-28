@@ -4,4 +4,4 @@ $file = Get-ChildItem -File (Join-Path $env:USERPROFILE 'Downloads') | Where-Obj
 if (-not $file) { "no file in Downloads"; exit }
 & "$here\show-in-folder-chromium.ps1" -File $file.FullName
 Start-Sleep 1
-Get-Content (Join-Path $env:APPDATA 'Rusty Files\events.log') -Tail 5 | ForEach-Object { $_ -replace 'path=Some\(.*', 'path=(a file)' }
+Get-Content (Join-Path $env:APPDATA 'Crest Files\events.log') -Tail 5 | ForEach-Object { $_ -replace 'path=Some\(.*', 'path=(a file)' }

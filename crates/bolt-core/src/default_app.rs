@@ -32,11 +32,11 @@ pub const REAL: Keys<'static> = Keys {
     run: r"Software\Microsoft\Windows\CurrentVersion\Run",
 };
 const HOTKEYS: &str = "DisabledHotkeys";
-const HOTKEYS_PREVIOUS: &str = "RustyFilesPreviousDisabledHotkeys";
-const RUN_NAME: &str = "RustyFiles";
-const RUN_ADDED: &str = "RustyFilesAddedAutostart";
-const VERB: &str = "rustyfiles";
-const PREVIOUS: &str = "RustyFilesPrevious";
+const HOTKEYS_PREVIOUS: &str = "CrestFilesPreviousDisabledHotkeys";
+const RUN_NAME: &str = "CrestFiles";
+const RUN_ADDED: &str = "CrestFilesAddedAutostart";
+const VERB: &str = "crestfiles";
+const PREVIOUS: &str = "CrestFilesPrevious";
 /// The shell's "open a new window" launcher, which Win+E uses.
 const LAUNCHER: &str = r"CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}";
 
@@ -129,7 +129,7 @@ pub fn set_default(keys: &Keys, exe: &Path) -> io::Result<()> {
             Some(current) => set(&shell, Some(PREVIOUS), &current)?,
             None => delete_value(&shell, Some(PREVIOUS))?,
         }
-        set(&format!(r"{shell}\{VERB}"), None, "Open in Rusty Files")?;
+        set(&format!(r"{shell}\{VERB}"), None, "Open in Crest Files")?;
         set(&format!(r"{shell}\{VERB}\command"), None, &format!("\"{exe}\" \"%1\""))?;
         set(&shell, None, VERB)?;
     }
@@ -175,11 +175,11 @@ mod tests {
     /// Runs against a scratch key under HKCU, removed afterwards; the real classes are never touched.
     #[test]
     fn set_and_clear_restore_what_was_there() {
-        let scratch = format!(r"Software\RustyFilesTest-{}", std::process::id());
+        let scratch = format!(r"Software\CrestFilesTest-{}", std::process::id());
         let classes = format!(r"{scratch}\Classes");
         let (explorer, run) = (format!(r"{scratch}\Explorer"), format!(r"{scratch}\Run"));
         for key in [&classes, &explorer, &run] {
-            assert!(key.starts_with(r"Software\RustyFilesTest-"));
+            assert!(key.starts_with(r"Software\CrestFilesTest-"));
         }
         let keys = Keys {
             classes: &classes,
@@ -192,18 +192,18 @@ mod tests {
         set(&dir_shell, None, "none").unwrap();
 
         assert!(!is_default(keys));
-        set_default(keys, Path::new(r"C:\Apps\Rusty Files\rusty-files.exe")).unwrap();
-        set_default(keys, Path::new(r"C:\Apps\Rusty Files\rusty-files.exe")).unwrap(); // twice is harmless
+        set_default(keys, Path::new(r"C:\Apps\Crest Files\crest-files.exe")).unwrap();
+        set_default(keys, Path::new(r"C:\Apps\Crest Files\crest-files.exe")).unwrap(); // twice is harmless
         assert!(is_default(keys));
         assert_eq!(
-            get(&format!(r"{classes}\Drive\shell\rustyfiles\command"), None).as_deref(),
-            Some("\"C:\\Apps\\Rusty Files\\rusty-files.exe\" \"%1\"")
+            get(&format!(r"{classes}\Drive\shell\crestfiles\command"), None).as_deref(),
+            Some("\"C:\\Apps\\Crest Files\\crest-files.exe\" \"%1\"")
         );
         assert_eq!(get(&dir_shell, Some(PREVIOUS)).as_deref(), Some("none"));
         assert_eq!(get(&explorer, Some(HOTKEYS)).as_deref(), Some("XE"));
         assert_eq!(
             get(&run, Some(RUN_NAME)).as_deref(),
-            Some("\"C:\\Apps\\Rusty Files\\rusty-files.exe\" --tray")
+            Some("\"C:\\Apps\\Crest Files\\crest-files.exe\" --tray")
         );
 
         clear_default(keys).unwrap();
@@ -213,7 +213,7 @@ mod tests {
         assert_eq!(get(&run, Some(RUN_NAME)), None);
         assert_eq!(get(&dir_shell, None).as_deref(), Some("none"));
         assert_eq!(get(&format!(r"{classes}\Drive\shell"), None), None);
-        assert_eq!(get(&format!(r"{classes}\Drive\shell\rustyfiles\command"), None), None);
+        assert_eq!(get(&format!(r"{classes}\Drive\shell\crestfiles\command"), None), None);
         assert_eq!(
             get(&format!(r"{classes}\{LAUNCHER}\shell\opennewwindow\command"), None),
             None

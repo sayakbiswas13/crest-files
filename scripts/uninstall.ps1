@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-  Removes what install.ps1 added. Your settings and pinned folders (%APPDATA%\Rusty Files) are kept
+  Removes what install.ps1 added. Your settings and pinned folders (%APPDATA%\Crest Files) are kept
   unless -RemoveSettings is given. The index service is removed only from an elevated prompt.
 #>
 [CmdletBinding()]
 param(
-    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\Rusty Files'),
+    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\Crest Files'),
     [switch]$RemoveSettings,
     [string]$ClassesRoot = 'HKCU:\Software\Classes',
     [string]$RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
@@ -16,11 +16,11 @@ $ErrorActionPreference = 'Stop'
 
 # Folder and Win+E handling back to Windows first, so nothing points at a missing program.
 if (Test-Path -LiteralPath $ExplorerKey) {
-    $previous = (Get-Item -LiteralPath $ExplorerKey).GetValue('RustyFilesPreviousDisabledHotkeys')
+    $previous = (Get-Item -LiteralPath $ExplorerKey).GetValue('CrestFilesPreviousDisabledHotkeys')
     if ($null -ne $previous) {
         if ($previous) { Set-ItemProperty -LiteralPath $ExplorerKey -Name 'DisabledHotkeys' -Value $previous }
         else { Remove-ItemProperty -LiteralPath $ExplorerKey -Name 'DisabledHotkeys' -ErrorAction SilentlyContinue }
-        Remove-ItemProperty -LiteralPath $ExplorerKey -Name 'RustyFilesPreviousDisabledHotkeys'
+        Remove-ItemProperty -LiteralPath $ExplorerKey -Name 'CrestFilesPreviousDisabledHotkeys'
         Write-Host 'Win+E goes back to File Explorer once Explorer restarts (sign out and in)'
     }
 }
@@ -28,26 +28,26 @@ foreach ($class in 'Directory', 'Drive') {
     $shellKey = Join-Path $ClassesRoot "$class\shell"
     if (-not (Test-Path -LiteralPath $shellKey)) { continue }
     $key = Get-Item -LiteralPath $shellKey
-    if ($key.GetValue('') -eq 'rustyfiles') {
-        $previous = $key.GetValue('RustyFilesPrevious')
+    if ($key.GetValue('') -eq 'crestfiles') {
+        $previous = $key.GetValue('CrestFilesPrevious')
         if ($previous) { Set-ItemProperty -LiteralPath $shellKey -Name '(default)' -Value $previous }
         else { Clear-ItemProperty -LiteralPath $shellKey -Name '(default)' }
     }
-    Remove-ItemProperty -LiteralPath $shellKey -Name 'RustyFilesPrevious' -ErrorAction SilentlyContinue
-    Remove-ItemProperty -LiteralPath $shellKey -Name 'RustyFilesAddedAutostart' -ErrorAction SilentlyContinue
-    $verb = Join-Path $shellKey 'rustyfiles'
+    Remove-ItemProperty -LiteralPath $shellKey -Name 'CrestFilesPrevious' -ErrorAction SilentlyContinue
+    Remove-ItemProperty -LiteralPath $shellKey -Name 'CrestFilesAddedAutostart' -ErrorAction SilentlyContinue
+    $verb = Join-Path $shellKey 'crestfiles'
     if (Test-Path -LiteralPath $verb) { Remove-Item -LiteralPath $verb -Recurse -Force }
 }
 $launcher = Join-Path $ClassesRoot 'CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}'
 if (Test-Path -LiteralPath $launcher) { Remove-Item -LiteralPath $launcher -Recurse -Force }
 
 if (Test-Path -LiteralPath $RunKey) {
-    Remove-ItemProperty -LiteralPath $RunKey -Name 'RustyFiles' -ErrorAction SilentlyContinue
+    Remove-ItemProperty -LiteralPath $RunKey -Name 'CrestFiles' -ErrorAction SilentlyContinue
 }
-$link = Join-Path $StartMenuDir 'Rusty Files.lnk'
+$link = Join-Path $StartMenuDir 'Crest Files.lnk'
 if (Test-Path -LiteralPath $link) { Remove-Item -LiteralPath $link -Force }
 
-$exe = Join-Path $InstallDir 'rusty-files.exe'
+$exe = Join-Path $InstallDir 'crest-files.exe'
 if (Test-Path -LiteralPath $exe) { Remove-Item -LiteralPath $exe -Force }
 if ((Test-Path -LiteralPath $InstallDir) -and -not (Get-ChildItem -LiteralPath $InstallDir -Force)) {
     Remove-Item -LiteralPath $InstallDir -Force
@@ -59,7 +59,7 @@ if (Get-Service -Name 'BoltIndex' -ErrorAction SilentlyContinue) {
     if ($admin) {
         Stop-Service -Name 'BoltIndex' -ErrorAction SilentlyContinue
         sc.exe delete BoltIndex | Out-Null
-        $serviceExe = Join-Path $env:ProgramFiles 'Rusty Files\bolt-service.exe'
+        $serviceExe = Join-Path $env:ProgramFiles 'Crest Files\bolt-service.exe'
         if (Test-Path -LiteralPath $serviceExe) { Remove-Item -LiteralPath $serviceExe -Force }
         Write-Host 'Index service removed'
     } else {
@@ -68,7 +68,7 @@ if (Get-Service -Name 'BoltIndex' -ErrorAction SilentlyContinue) {
 }
 
 if ($RemoveSettings) {
-    $config = Join-Path $env:APPDATA 'Rusty Files'
+    $config = Join-Path $env:APPDATA 'Crest Files'
     if (Test-Path -LiteralPath $config) { Remove-Item -LiteralPath $config -Recurse -Force }
 }
-Write-Host 'Rusty Files uninstalled'
+Write-Host 'Crest Files uninstalled'

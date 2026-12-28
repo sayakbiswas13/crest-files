@@ -5,7 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "rusty-files"
+name = "crest-files"
 path = "src/main.rs"
 
 [build-dependencies]

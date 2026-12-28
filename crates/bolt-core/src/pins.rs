@@ -6,13 +6,30 @@
 use crate::places::{Place, PlaceKind};
 use std::path::{Path, PathBuf};
 
-/// Where settings live: `%APPDATA%\Rusty Files`, or the folder named by
-/// `RUSTY_FILES_CONFIG_DIR` (used by tests so they never touch real settings).
+/// Where settings live: `%APPDATA%\Crest Files`, or the folder named by
+/// `CREST_FILES_CONFIG_DIR` (used by tests so they never touch real settings).
 pub fn config_dir() -> Option<PathBuf> {
-    if let Some(dir) = std::env::var_os("RUSTY_FILES_CONFIG_DIR") {
+    if let Some(dir) = std::env::var_os("CREST_FILES_CONFIG_DIR") {
         return Some(PathBuf::from(dir));
     }
-    Some(PathBuf::from(std::env::var_os("APPDATA")?).join("Rusty Files"))
+    Some(PathBuf::from(std::env::var_os("APPDATA")?).join("Crest Files"))
+}
+
+/// The app was called Rusty Files until 0.2.0. Its settings folder is taken over once, by renaming it,
+/// when the new folder does not exist yet. Returns true if it was taken over. One or two file-system
+/// calls; run before any window exists.
+pub fn adopt_old_settings() -> bool {
+    if std::env::var_os("CREST_FILES_CONFIG_DIR").is_some() {
+        return false;
+    }
+    let Some(roaming) = std::env::var_os("APPDATA").map(PathBuf::from) else {
+        return false;
+    };
+    adopt(&roaming.join("Rusty Files"), &roaming.join("Crest Files"))
+}
+
+fn adopt(old: &Path, new: &Path) -> bool {
+    !new.exists() && old.is_dir() && std::fs::rename(old, new).is_ok()
 }
 
 pub fn pins_file() -> Option<PathBuf> {
@@ -64,6 +81,24 @@ pub fn save(file: &Path, pins: &[Place]) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_old_names_settings_are_taken_over_once_and_never_over_new_ones() {
+        let base = std::env::temp_dir().join(format!("crest-files-adopt-{}", std::process::id()));
+        let (old, new) = (base.join("old"), base.join("new"));
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("settings.txt"), "a=1").unwrap();
+        assert!(adopt(&old, &new));
+        assert_eq!(std::fs::read_to_string(new.join("settings.txt")).unwrap(), "a=1");
+        assert!(!old.exists());
+        // New settings exist: an old folder that turns up later is left alone.
+        std::fs::create_dir_all(&old).unwrap();
+        assert!(!adopt(&old, &new));
+        assert!(old.exists());
+        // Nothing to take over.
+        assert!(!adopt(&base.join("none"), &base.join("other")));
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
     use super::*;
 
     fn known() -> Vec<Place> {

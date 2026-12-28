@@ -19,10 +19,12 @@ use std::path::PathBuf;
 use workspace::Workspace;
 
 /// The name people see: window title, tray and messages.
-pub const APP_NAME: &str = "Rusty Files";
+pub const APP_NAME: &str = "Crest Files";
 
 fn main() {
     perf::mark_main_start();
+    // Settings saved under the app's old name (Rusty Files) are taken over before anything reads them.
+    bolt_core::pins::adopt_old_settings();
     // Optional arguments: the folder to open, and `--tray` to start hidden in the
     // tray (used when starting with Windows, so the first open is instant).
     let tray = std::env::args_os().skip(1).any(|a| a == "--tray");

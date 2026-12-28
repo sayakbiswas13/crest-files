@@ -1,6 +1,6 @@
-# Rusty Files (codename Bolt)
+# Crest Files (codename Bolt)
 
-The app people see is called **Rusty Files** (`rusty-files.exe`); crates and paths keep the `bolt-` codename.
+The app people see is called **Crest Files** (`crest-files.exe`); crates and paths keep the `bolt-` codename.
 
 Native Windows 11 file explorer in Rust. Two equal goals: it feels instant, and it looks like a premium modern app.
 No React, Tauri, Electron or webview.
@@ -19,8 +19,8 @@ Verified on this machine on 2026-12-23: these pins build (debug) and open a wind
 Imports: `use gpui_kit::*;` is GPUI itself; components are `gpui_kit::component::...`; helpers such as
 `StyledExt` (`v_flex`, `h_flex`) are `gpui_kit::base::...`. Start with
 `gpui_kit::application().with_assets(gpui_kit::assets::Assets).run(|cx| { gpui_kit::init(cx); gpui_kit::open_window(..) })`.
-Environment switches (tests and measurements): `RUSTY_FILES_CONFIG_DIR` moves settings, pins, session and the
-saved index out of `%APPDATA%\Rusty Files`; `RUSTY_FILES_INDEX_ROOTS` limits what is indexed; `BOLT_PERF_OUT`
+Environment switches (tests and measurements): `CREST_FILES_CONFIG_DIR` moves settings, pins, session and the
+saved index out of `%APPDATA%\Crest Files`; `CREST_FILES_INDEX_ROOTS` limits what is indexed; `BOLT_PERF_OUT`
 turns on timing marks and skips the single-instance hand-off. **Set the first two whenever a test launches the app.**
 
 Do not add crates named `*-gpui-unofficial`; they are unrelated lookalikes.
@@ -219,7 +219,7 @@ not done or not verified. Things worth knowing before changing code:
   folder and a trailing separator; for some folders (Downloads) that item list is not byte-equal to
   `SHParseDisplayName`'s, and Windows then does not match the window. `shell_window.rs` registers one entry per form.
   The example `reveal_probe` in `bolt-core` makes the browser's exact call with mode `chromium`
-  (run `scripts/diag/probe-downloads.ps1` from the user's terminal); `%APPDATA%\Rusty Files\events.log` records
+  (run `scripts/diag/probe-downloads.ps1` from the user's terminal); `%APPDATA%\Crest Files\events.log` records
   open requests, registrations, incoming shell calls and whether the window reached the front.
 - Home page: `ui/home.rs`, shown when `Tab::home` is set (sidebar Home); `Tab::set_path` clears it.
 - Group by: `SortSpec::group`; `OrderView::build` then puts heading rows into `order` as `GROUP_ROW + n`
@@ -275,7 +275,7 @@ not done or not verified. Things worth knowing before changing code:
 - Check boxes (`check_boxes` setting, details list only): the box sets `Workspace::check_pressed` so the row's own
   press handler skips that press. Search history: `Workspace::search_history`, `memory.rs::remember_search`,
   offered as `PaletteTarget::Query` when the palette's box is empty. Shell verbs go through `shell::invoke_verb`.
-- Releases: build with `--remap-path-prefix` so no local paths are in the binary, zip `rusty-files.exe` with
+- Releases: build with `--remap-path-prefix` so no local paths are in the binary, zip `crest-files.exe` with
   `scripts/install.ps1`, `scripts/uninstall.ps1`, `LICENSE` and `packaging/*`, and attach it with `gh release`.
   Commits carry no Claude co-author line. Build folders are large (30 GB): clear them when a batch is done.
 - Views drawn as cells (`ViewMode::is_cells`: Grid, Compact = Explorer's "List", Tiles, Content) all go through
@@ -284,7 +284,7 @@ not done or not verified. Things worth knowing before changing code:
 - ZIP as a folder: `bolt_core::zip` reads only the central directory (hostile input: every length checked) and
   `load_dir` uses it when `zip::split` finds a `.zip` file in the tab's path; `Tab::zip` is then set
   (`ListMsg::InArchive`). Inside, everything that changes files is refused by `Workspace::zip_blocks`, the menu is
-  `open_zip_menu`, and files open from a copy unpacked under `%TEMP%\Rusty Files` (`zip::clean_unpacked` removes day-old ones at start-up).
+  `open_zip_menu`, and files open from a copy unpacked under `%TEMP%\Crest Files` (`zip::clean_unpacked` removes day-old ones at start-up).
   A protected item asks for the password (`Dialog::ArchivePassword { item }`), kept in `Workspace::zip_passwords`.
 - List columns after the name are indexed 0..`theme::COLS` (Date modified, Type, Size, Date created, Attributes;
   labels in `theme::COL_LABELS`); their text comes from `content.rs::column_text`. `Entry::created` is filled by
@@ -309,7 +309,7 @@ not done or not verified. Things worth knowing before changing code:
   time). The preview panel's `player_probe` canvas calls `player::place` each frame with the picture's device-pixel
   rectangle (clipped to the content mask), or `None` while a menu, dialog, palette or quick look could cover it: the
   child window always draws above GPUI's own drawing. `Workspace::playing` is the file; `sync_preview` stops it when
-  the panel closes or shows another file. `RUSTY_FILES_PLAYER_MUTED` silences it: **set it in any test that plays media**.
+  the panel closes or shows another file. `CREST_FILES_PLAYER_MUTED` silences it: **set it in any test that plays media**.
   Controls (`player_controls`) read `player::status()` (atomics the player's timer fills) and post `seek_to`,
   `set_volume`, `toggle`; `Workspace::player_tick` redraws them every `theme::PLAYER_TICK` while playing.
 - Archive passwords: `archive::compress_with` / `extract_with` pass `--passphrase` to `tar.exe` (visible to the
@@ -346,10 +346,10 @@ not done or not verified. Things worth knowing before changing code:
 
 ## "Opens a few seconds late after some time" (2026-12-28, reported by the user)
 
-- Cause, read from the app's own `events.log` (`%APPDATA%\Rusty Files`): of the last twelve real opens five were
+- Cause, read from the app's own `events.log` (`%APPDATA%\Crest Files`): of the last twelve real opens five were
   "bring-to-front failed" and the rest needed a fallback; one failure is followed by a second try 10 s later. The
-  window was shown at once but BEHIND the other windows. Rusty Files is the first pin on the user's Crest Dock; with
-  the window closed to the tray the dock starts `rusty-files.exe`, and neither the dock (never the foreground
+  window was shown at once but BEHIND the other windows. Crest Files is the first pin on the user's Crest Dock; with
+  the window closed to the tray the dock starts `crest-files.exe`, and neither the dock (never the foreground
   program) nor the copy it starts has the right to take the foreground, so `AllowSetForegroundWindow(pid)` in
   `hand_off_to_running_instance` gives nothing away.
 - Ruled out by measurement: drawing (restore from minimised 26-34 ms to the first frame, 200 ms complete), the
@@ -372,7 +372,7 @@ not done or not verified. Things worth knowing before changing code:
   message; the resident window takes 32770 show / 32771 hide) and `stacksnap.exe PID SECONDS --hwnd H` (where a
   thread is, every few ms).
 - `scripts/install.ps1` failed once with "file in use" right after closing the running copy (run again: fine). It
-  does not start the app afterwards: `Start-Process ...\rusty-files.exe -ArgumentList '--tray'`.
+  does not start the app afterwards: `Start-Process ...\crest-files.exe -ArgumentList '--tray'`.
 
 ## Lighter while away (2026-12-28, the user: "make rusty files lighter while minimised")
 
@@ -410,3 +410,17 @@ not done or not verified. Things worth knowing before changing code:
 - Drives were read once at start, so free space never changed (the user saw 46.8 GB with 93 GB free). Now
   `drives_task` reads them again every `theme::DRIVES_REFRESH` (3 s) while a window is on the screen, off the UI
   thread, and redraws only when something differs. Windows sends no notice for free space; hidden, nothing is read.
+
+## Renamed to Crest Files, 0.2.0 (2026-12-28, the user: "name change to crest files like the others")
+
+- Everything the user sees or installs is Crest Files: program `crest-files.exe`, install folder
+  `%LOCALAPPDATA%\Programs\Crest Files`, settings `%APPDATA%\Crest Files`, folder verb `crestfiles`, sign-in
+  value `CrestFiles`, window classes and the single-instance name `CrestFiles...`, test variables
+  `CREST_FILES_...`, repository github.com/sayakbiswas13/crest-files. Crate names stay `bolt-*`. Notes above this
+  section were renamed with the rest, so they say Crest Files for work done under the old name.
+- Moving over: `pins::adopt_old_settings` renames `%APPDATA%\Rusty Files` at start when the new folder is not
+  there (unit tested); `install.ps1` first undoes what the old name set (folder verb, Win+E, sign-in entry),
+  removes the old program and shortcut, and keeps the choices (default file manager, start with Windows).
+  The only places the old name may still appear are those two and the README's note.
+- Banner and social image were retitled in place (no source for them is kept); the other screenshots and the
+  demo still show a demo folder called RustyFilesDemo.

@@ -13,7 +13,7 @@ public class BoltWin {
   // The resident window of one process: another copy of the app may be running.
   public static IntPtr Resident(uint pid) {
     IntPtr h = IntPtr.Zero;
-    while ((h = FindWindowExW(IntPtr.Zero, h, "RustyFilesResidentWindow", null)) != IntPtr.Zero) {
+    while ((h = FindWindowExW(IntPtr.Zero, h, "CrestFilesResidentWindow", null)) != IntPtr.Zero) {
       uint owner; GetWindowThreadProcessId(h, out owner);
       if (owner == pid) return h;
     }
@@ -26,10 +26,10 @@ $out = Join-Path $env:TEMP "bolt-reopen-$PID.txt"
 Remove-Item $out -ErrorAction SilentlyContinue
 $config = Join-Path $env:TEMP "bolt-measure-config-$PID"
 $env:BOLT_PERF_OUT = $out
-$env:RUSTY_FILES_CONFIG_DIR = $config
+$env:CREST_FILES_CONFIG_DIR = $config
 $arguments = @("`"$Folder`""); if ($Tray) { $arguments += '--tray' }
 $p = Start-Process $Exe -ArgumentList $arguments -PassThru
-Remove-Item Env:BOLT_PERF_OUT, Env:RUSTY_FILES_CONFIG_DIR
+Remove-Item Env:BOLT_PERF_OUT, Env:CREST_FILES_CONFIG_DIR
 Start-Sleep -Seconds 3
 $resident = [BoltWin]::Resident([uint32]$p.Id)
 if ($resident -eq [IntPtr]::Zero) { Stop-Process -Id $p.Id; throw "resident window not found" }

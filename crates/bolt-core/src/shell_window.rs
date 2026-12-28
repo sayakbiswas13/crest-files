@@ -305,7 +305,7 @@ impl IWebBrowserApp_Impl for Browser_Impl {
         unused(line!())
     }
     fn Name(&self) -> Result<BSTR> {
-        Ok(BSTR::from("Rusty Files"))
+        Ok(BSTR::from("Crest Files"))
     }
     fn HWND(&self) -> Result<SHANDLE_PTR> {
         crate::diag::log("trace HWND");

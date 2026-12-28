@@ -88,7 +88,7 @@ impl Workspace {
                 )
                 .into(),
                 match item {
-                    Some((_, name)) => format!("{name} is protected. The password is kept until you close Rusty Files.").into(),
+                    Some((_, name)) => format!("{name} is protected. The password is kept until you close Crest Files.").into(),
                     None => "This archive is protected. It is extracted into a new folder next to it.".into(),
                 },
                 if item.is_some() { "Open" } else { "Extract" },
@@ -97,7 +97,7 @@ impl Workspace {
             ),
             Dialog::NewPassword { error, .. } => (
                 "ZIP with password".into(),
-                "Encrypted with AES-256: open it with Rusty Files, 7-Zip or WinRAR. A forgotten password can\u{2019}t be recovered.".into(),
+                "Encrypted with AES-256: open it with Crest Files, 7-Zip or WinRAR. A forgotten password can\u{2019}t be recovered.".into(),
                 "Compress",
                 false,
                 *error,

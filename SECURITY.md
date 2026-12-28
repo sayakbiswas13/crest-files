@@ -1,6 +1,6 @@
 # Security
 
-Rusty Files handles your files and includes an optional elevated service, so security reports are taken seriously.
+Crest Files handles your files and includes an optional elevated service, so security reports are taken seriously.
 
 ## Reporting a problem
 

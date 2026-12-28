@@ -1,4 +1,4 @@
-# Contributing to Rusty Files
+# Contributing to Crest Files
 
 Thanks for wanting to help. Bug reports, ideas and pull requests are all welcome.
 

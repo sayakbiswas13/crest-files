@@ -1,6 +1,6 @@
 # Restarts the Windows shell (taskbar and desktop) so it re-reads its hotkey settings,
-# then reports who holds Win+E before and after Rusty Files starts.
-param([string]$Exe = (Join-Path $env:LOCALAPPDATA 'Programs\Rusty Files\rusty-files.exe'))
+# then reports who holds Win+E before and after Crest Files starts.
+param([string]$Exe = (Join-Path $env:LOCALAPPDATA 'Programs\Crest Files\crest-files.exe'))
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class HK {
@@ -10,7 +10,7 @@ public static class HK {
   public static bool Free() { bool ok = RegisterHotKey(IntPtr.Zero, 0x5246, 0x8 | 0x4000, 0x45); if (ok) UnregisterHotKey(IntPtr.Zero, 0x5246); return ok; }
 }
 '@
-Get-Process rusty-files -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Exe } | Stop-Process -Force
+Get-Process crest-files -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Exe } | Stop-Process -Force
 "Win+E free before restart: $([HK]::Free())"
 Stop-Process -Name explorer -Force
 Start-Sleep 4
@@ -19,5 +19,5 @@ if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process e
 "Win+E free after restart (Explorer let go): $([HK]::Free())"
 Start-Process -FilePath $Exe -ArgumentList "`"$env:USERPROFILE`""
 Start-Sleep 6
-"Rusty Files running: $([bool](Get-Process rusty-files -ErrorAction SilentlyContinue))"
-"Win+E free once Rusty Files is up (False means it took the key): $([HK]::Free())"
+"Crest Files running: $([bool](Get-Process crest-files -ErrorAction SilentlyContinue))"
+"Win+E free once Crest Files is up (False means it took the key): $([HK]::Free())"

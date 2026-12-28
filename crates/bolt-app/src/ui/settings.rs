@@ -295,7 +295,7 @@ impl Workspace {
                 let text = match (result.0, result.1) {
                     (Err(error), _) => format!("Couldn\u{2019}t change the default file manager: {error}"),
                     (Ok(()), true) => {
-                        "Folders now open in Rusty Files. Win+E follows after you sign out and back in.".into()
+                        "Folders now open in Crest Files. Win+E follows after you sign out and back in.".into()
                     }
                     (Ok(()), false) => "Folders and Win+E are back with Windows File Explorer".into(),
                 };
@@ -575,7 +575,7 @@ impl Workspace {
             .child(row(
                 "set-default",
                 "Replace Windows File Explorer",
-                "Open folders and Win+E in Rusty Files, and start it hidden at sign-in. Only for your account.",
+                "Open folders and Win+E in Crest Files, and start it hidden at sign-in. Only for your account.",
                 self.is_default_app == Some(true),
                 Toggle::DefaultApp,
                 cx,

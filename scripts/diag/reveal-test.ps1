@@ -6,4 +6,4 @@ if ($Minimize) { & "$here\hide-main.ps1" -Minimize } else { & "$here\hide-main.p
 & "$here\show-in-folder-chromium.ps1" -File $File
 & "$here\foreground.ps1"
 Add-Type -Namespace Diag -Name Vis -MemberDefinition '[DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h);'
-Get-Process rusty-files | ForEach-Object { "pid=" + $_.Id + " mainwindow=" + $_.MainWindowHandle }
+Get-Process crest-files | ForEach-Object { "pid=" + $_.Id + " mainwindow=" + $_.MainWindowHandle }

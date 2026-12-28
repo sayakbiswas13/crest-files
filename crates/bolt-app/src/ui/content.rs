@@ -997,7 +997,7 @@ impl Workspace {
             ListError::AccessDenied => (
                 icons::LOCK,
                 "You don\u{2019}t have access to this folder",
-                "Windows denied permission to read it. Rusty Files never elevates itself.".into(),
+                "Windows denied permission to read it. Crest Files never elevates itself.".into(),
             ),
             ListError::NotFound => (
                 icons::ERROR,

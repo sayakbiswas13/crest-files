@@ -46,7 +46,7 @@ pub enum MenuOutcome {
 const FIRST_CMD: u32 = 1;
 const LAST_CMD: u32 = 0x7FFF;
 const CMIC_MASK_UNICODE: u32 = 0x4000;
-const CLASS: PCWSTR = w!("RustyFilesMenuOwner");
+const CLASS: PCWSTR = w!("CrestFilesMenuOwner");
 
 thread_local! {
     /// The menu being shown on this thread, for owner-drawn and submenu messages.

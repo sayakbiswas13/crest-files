@@ -89,7 +89,7 @@ feel in motion (only still captures were checked).
 
 Same machine, `release` profile (fat LTO, `codegen-units = 1`), build finished 15:30 local time. The installed copy
 of the app was running in the background throughout. App measurements start their own process with
-`BOLT_PERF_OUT`, a temporary settings folder and `RUSTY_FILES_INDEX_ROOTS` pointing at a small temp folder.
+`BOLT_PERF_OUT`, a temporary settings folder and `CREST_FILES_INDEX_ROOTS` pointing at a small temp folder.
 
 | Target | Goal | Measured (min / median / max) | Met? | How |
 |---|---|---|---|---|

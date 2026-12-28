@@ -112,7 +112,7 @@ pub fn toggle() {
 
 /// The volume the player is given: tests keep quiet whatever the control says.
 fn audible() -> f32 {
-    if std::env::var_os("RUSTY_FILES_PLAYER_MUTED").is_some() {
+    if std::env::var_os("CREST_FILES_PLAYER_MUTED").is_some() {
         return 0.0;
     }
     VOLUME.load(Ordering::Relaxed) as f32 / 100.0
@@ -379,7 +379,7 @@ unsafe fn run(path: &std::path::Path, parent: Option<isize>, on_error: OnError) 
             hInstance: module.into(),
             hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
             hbrBackground: HBRUSH(GetStockObject(BLACK_BRUSH).0),
-            lpszClassName: w!("RustyFilesPlayer"),
+            lpszClassName: w!("CrestFilesPlayer"),
             ..Default::default()
         };
         // Fails harmlessly when the class is already registered from an earlier player.
@@ -393,7 +393,7 @@ unsafe fn run(path: &std::path::Path, parent: Option<isize>, on_error: OnError) 
         // Hidden and tiny until the app says where the preview panel is.
         let Ok(window) = CreateWindowExW(
             WINDOW_EX_STYLE(0),
-            w!("RustyFilesPlayer"),
+            w!("CrestFilesPlayer"),
             w!(""),
             WS_CHILD | WS_CLIPSIBLINGS,
             0,

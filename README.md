@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="Rusty Files: the fast, native file explorer for Windows 11">
+  <img src="docs/images/banner.png" alt="Crest Files: the fast, native file explorer for Windows 11">
 </p>
 
 <p align="center">
-  <a href="https://github.com/sayakbiswas13/rusty-files/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/sayakbiswas13/rusty-files?style=for-the-badge&color=3B82F6&label=release"></a>
-  <a href="https://github.com/sayakbiswas13/rusty-files/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/sayakbiswas13/rusty-files/total?style=for-the-badge&color=3B82F6"></a>
+  <a href="https://github.com/sayakbiswas13/crest-files/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/sayakbiswas13/crest-files?style=for-the-badge&color=3B82F6&label=release"></a>
+  <a href="https://github.com/sayakbiswas13/crest-files/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/sayakbiswas13/crest-files/total?style=for-the-badge&color=3B82F6"></a>
   <img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-3B82F6?style=for-the-badge">
   <img alt="Written in Rust" src="https://img.shields.io/badge/Rust-1.100-3B82F6?style=for-the-badge&logo=rust&logoColor=white">
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-3B82F6?style=for-the-badge"></a>
@@ -19,7 +19,7 @@
   <a href="CONTRIBUTING.md"><b>Contribute</b></a>
 </p>
 
-# Rusty Files
+# Crest Files
 
 A file explorer for Windows 11, written in Rust. It opens in a few milliseconds from a hotkey, shows the first
 rows of a 100,000-file folder almost at once, and searches a million file names as you type.
@@ -35,21 +35,25 @@ It is a normal native program: the interface is drawn on the GPU with [GPUI](htt
 
 Needs Windows 11 (64-bit).
 
-1. Download `rusty-files-windows-x64.zip` from the
-   [latest release](https://github.com/sayakbiswas13/rusty-files/releases/latest).
+1. Download `crest-files-windows-x64.zip` from the
+   [latest release](https://github.com/sayakbiswas13/crest-files/releases/latest).
 2. Unzip it anywhere.
 3. Double-click **Install.cmd**. It copies the app to your user profile and adds a Start menu shortcut.
    No administrator rights are needed.
-4. Open **Rusty Files** from the Start menu.
+4. Open **Crest Files** from the Start menu.
 
 The download is not code-signed, so Windows SmartScreen may warn about an unknown publisher the first time:
 choose **More info**, then **Run anyway**, or build from source below if you would rather not.
 
-To make it your file manager (folders, Win+E and "Show in folder" open Rusty Files instead of Explorer), run
+To make it your file manager (folders, Win+E and "Show in folder" open Crest Files instead of Explorer), run
 **Install as default file manager.cmd** from the same folder. **Uninstall.cmd** undoes everything and gives
-folders back to File Explorer. Your settings are kept unless you delete `%APPDATA%\Rusty Files`.
+folders back to File Explorer. Your settings are kept unless you delete `%APPDATA%\Crest Files`.
 
-You can also just run `rusty-files.exe` from the unzipped folder without installing.
+You can also just run `crest-files.exe` from the unzipped folder without installing.
+
+**Coming from Rusty Files?** That was this app's name until 0.2.0. Run the new **Install.cmd** (or
+**Install as default file manager.cmd**): it removes the old program, keeps your settings and pinned folders,
+and keeps it as your file manager if it was. Shortcuts you made yourself to `rusty-files.exe` need making again.
 
 > **Status: early, pre-release.** It is built and used daily on one PC (Windows 11 build 26300, two monitors).
 > Expect rough edges. See [What is not done](#what-is-not-done).
@@ -108,14 +112,14 @@ Requirements: [Rust](https://rustup.rs/) (the pinned toolchain installs itself f
 Visual Studio C++ build tools, and the Windows SDK (release builds run its `fxc.exe`).
 
 ```powershell
-git clone https://github.com/sayakbiswas13/rusty-files
-cd rusty-files
+git clone https://github.com/sayakbiswas13/crest-files
+cd crest-files
 cargo build --release -p bolt-app
 ```
 
 The first build takes several minutes. If linking fails with `LNK1104`, the build folder's path is too long:
 set `CARGO_TARGET_DIR` to a short path such as `C:\rf-target` and build again. `scripts\install.ps1` installs
-the copy you built (it looks in `%USERPROFILE%\.bolt-target\release`, or pass `-Source <path to rusty-files.exe>`).
+the copy you built (it looks in `%USERPROFILE%\.bolt-target\release`, or pass `-Source <path to crest-files.exe>`).
 
 ## What is not done
 

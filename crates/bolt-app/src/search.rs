@@ -90,9 +90,9 @@ fn shared() -> &'static Shared {
     })
 }
 
-/// What to index: `RUSTY_FILES_INDEX_ROOTS` (semicolon-separated, for tests), else the given drive roots.
+/// What to index: `CREST_FILES_INDEX_ROOTS` (semicolon-separated, for tests), else the given drive roots.
 fn roots(drives: Vec<PathBuf>) -> Vec<PathBuf> {
-    match std::env::var_os("RUSTY_FILES_INDEX_ROOTS") {
+    match std::env::var_os("CREST_FILES_INDEX_ROOTS") {
         Some(list) => std::env::split_paths(&list).filter(|p| p.is_absolute()).collect(),
         None => drives,
     }

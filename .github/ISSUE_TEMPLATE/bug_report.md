@@ -14,7 +14,7 @@ labels: bug
 
 **Environment**
 - Windows build (run `winver`):
-- Rusty Files commit or version:
+- Crest Files commit or version:
 - Display scaling (100%, 150%...):
 
 **Screenshots or logs** (optional)

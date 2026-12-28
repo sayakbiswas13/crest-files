@@ -1,4 +1,4 @@
-# Prints the integrity level and elevation of the browsers and of Rusty Files. Read-only.
+# Prints the integrity level and elevation of the browsers and of Crest Files. Read-only.
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class Tok {
@@ -21,6 +21,6 @@ public static class Tok {
   }
 }
 '@
-foreach ($name in 'chrome', 'msedge', 'rusty-files', 'explorer') {
+foreach ($name in 'chrome', 'msedge', 'crest-files', 'explorer') {
   Get-Process $name -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 | ForEach-Object { $name + ' pid=' + $_.Id + ' ' + [Tok]::Of($_.Id) }
 }

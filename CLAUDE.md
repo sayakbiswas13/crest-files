@@ -451,3 +451,5 @@ not done or not verified. Things worth knowing before changing code:
   right-click 1.5 s after start the folder menu has Open in Terminal and Open with Code, the file menu Open with
   Code, and "More options" has WinRAR, NectarLink, 7-Zip, Git and the rest. NOT tested: choosing an entry and
   seeing it move up next time (the counting is unit tested only); several items selected; the light theme.
+- The README's menu picture and the demo's menu frame were retaken with the new menu the same day (demo folder
+  made again for it and deleted).

@@ -1766,6 +1766,17 @@ impl Workspace {
                 None => n - 1,
             };
             menu.active = Some(next as usize);
+            // A list taller than the window follows the highlight.
+            let view = f32::from(self.menu_scroll.bounds().size.height);
+            if let Some((top, bottom)) = crate::ui::menu::row_span(&menu.items, menu.title.is_some(), next as usize)
+                && view > 0.
+            {
+                let now = -f32::from(self.menu_scroll.offset().y);
+                let to = crate::ui::menu::scrolled_to(top, bottom, now, view, f32::from(theme::MENU_PAD));
+                if to != now {
+                    self.menu_scroll.set_offset(point(px(0.), px(-to)));
+                }
+            }
             cx.notify();
         }
     }

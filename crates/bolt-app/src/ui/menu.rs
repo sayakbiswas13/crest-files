@@ -281,6 +281,49 @@ pub fn more_rows(extra: &[MenuItem], others: &[ShellItem]) -> Vec<MenuItem> {
     rows
 }
 
+/// Where item `ix` sits inside the menu's content, top and bottom in pixels from the top of the card, laid out
+/// as `render_menu` lays it out. The first row and the strip of buttons answer from 0, so that going back to
+/// them shows the title again.
+pub fn row_span(items: &[MenuItem], titled: bool, ix: usize) -> Option<(f32, f32)> {
+    let (item, divider) = (
+        f32::from(theme::MENU_ITEM_HEIGHT),
+        f32::from(theme::MENU_DIVIDER_HEIGHT),
+    );
+    let strip = items.iter().any(|i| i.quick);
+    let mut y = f32::from(theme::MENU_PAD) + f32::from(theme::BORDER);
+    if titled {
+        y += f32::from(theme::MENU_TITLE_HEIGHT);
+    }
+    if strip {
+        y += f32::from(theme::MENU_QUICK_HEIGHT);
+    }
+    if items.get(ix)?.quick {
+        return Some((0., y));
+    }
+    for (position, (at, entry)) in items.iter().enumerate().filter(|(_, i)| !i.quick).enumerate() {
+        if (position > 0 && entry.divider) || (position == 0 && strip) {
+            y += divider;
+        }
+        if at == ix {
+            return Some((if position == 0 { 0. } else { y }, y + item));
+        }
+        y += item;
+    }
+    None
+}
+
+/// How far a list scrolled by `scrolled` must be scrolled so that `top..bottom` shows in a view `height` tall,
+/// with `margin` to spare; unchanged when it already shows.
+pub fn scrolled_to(top: f32, bottom: f32, scrolled: f32, height: f32, margin: f32) -> f32 {
+    if top - margin < scrolled {
+        (top - margin).max(0.)
+    } else if bottom + margin > scrolled + height {
+        bottom + margin - height
+    } else {
+        scrolled
+    }
+}
+
 fn render_image(icon: &bolt_core::menu::ShellIcon) -> Option<std::sync::Arc<RenderImage>> {
     // GPUI keeps pixels in the same blue-green-red-alpha order the shell hands out.
     let pixels = image::RgbaImage::from_raw(icon.width, icon.height, icon.bgra.clone())?;
@@ -359,6 +402,7 @@ impl Workspace {
         if menu.title.is_some() {
             height += theme::MENU_TITLE_HEIGHT;
         }
+        let full_height = height;
         let height = height.min(max_height);
         // Keep the whole menu inside the window.
         let left = menu.at.x.min(view.width - theme::MENU_WIDTH - theme::S2).max(theme::S2);
@@ -446,6 +490,7 @@ impl Workspace {
             .w(theme::MENU_WIDTH)
             .max_h(max_height)
             .overflow_y_scroll()
+            .track_scroll(&self.menu_scroll)
             .p(theme::MENU_PAD)
             .flex()
             .flex_col()
@@ -551,7 +596,26 @@ impl Workspace {
                 MouseButton::Right,
                 cx.listener(|this, _, window, cx| this.close_menu(window, cx)),
             )
-            .child(super::pop_in("menu-pop", card, t));
+            .child(super::pop_in("menu-pop", card, t))
+            // A list taller than the window says so: a thin bar at its right edge shows where you are.
+            .when(full_height > height + px(1.), |layer| {
+                let (view, full) = (f32::from(height), f32::from(full_height));
+                let scrolled = (-f32::from(self.menu_scroll.offset().y)).clamp(0., full - view);
+                let inset = f32::from(theme::MENU_RADIUS);
+                let track = view - inset * 2.;
+                let thumb = (track * view / full).max(24.);
+                let at = inset + (track - thumb) * scrolled / (full - view);
+                layer.child(
+                    div()
+                        .absolute()
+                        .left(left + theme::MENU_WIDTH - px(5.))
+                        .top(top + px(at))
+                        .w(px(3.))
+                        .h(px(thumb))
+                        .rounded(px(2.))
+                        .bg(t.border_strong),
+                )
+            });
         Some(super::fade_in("menu-fade", layer, t))
     }
 }
@@ -659,5 +723,56 @@ mod promote_tests {
         let (first, rest) = promote(sample(), &[("Open in Terminal".to_string(), 5)], true);
         assert!(first.is_empty());
         assert!(labels(&rest).contains(&"Open in Terminal"));
+    }
+}
+
+#[cfg(test)]
+mod scroll_tests {
+    use super::{MenuCmd, item, row_span, scrolled_to};
+    use crate::theme;
+
+    #[test]
+    fn rows_are_found_where_the_menu_draws_them() {
+        let (pad, title, row, line) = (
+            f32::from(theme::MENU_PAD) + f32::from(theme::BORDER),
+            f32::from(theme::MENU_TITLE_HEIGHT),
+            f32::from(theme::MENU_ITEM_HEIGHT),
+            f32::from(theme::MENU_DIVIDER_HEIGHT),
+        );
+        // "More options": Back, then a group that starts with a divider.
+        let items = vec![
+            item("", "Back", "", MenuCmd::Back),
+            item("", "Compress to", "", MenuCmd::CompressMenu).divider(),
+            item("", "Copy name", "", MenuCmd::CopyName),
+        ];
+        assert_eq!(row_span(&items, true, 0), Some((0., pad + title + row)));
+        assert_eq!(
+            row_span(&items, true, 2),
+            Some((pad + title + row * 2. + line, pad + title + row * 3. + line))
+        );
+        assert_eq!(row_span(&items, true, 3), None);
+        // The first menu: a strip of buttons, a divider under it, then rows.
+        let quick = f32::from(theme::MENU_QUICK_HEIGHT);
+        let items = vec![
+            item("", "Cut", "", MenuCmd::Cut).quick(),
+            item("", "Open", "", MenuCmd::Open),
+            item("", "Copy name", "", MenuCmd::CopyName),
+        ];
+        assert_eq!(row_span(&items, false, 0), Some((0., pad + quick)));
+        assert_eq!(
+            row_span(&items, false, 2),
+            Some((pad + quick + line + row, pad + quick + line + row * 2.))
+        );
+    }
+
+    #[test]
+    fn the_list_moves_only_as_far_as_the_row_needs() {
+        // Showing already: no move.
+        assert_eq!(scrolled_to(100., 136., 0., 700., 6.), 0.);
+        // Below the view: just far enough, with the margin.
+        assert_eq!(scrolled_to(800., 836., 0., 700., 6.), 142.);
+        // Above the view: its top comes to the top; the first row goes all the way.
+        assert_eq!(scrolled_to(100., 136., 142., 700., 6.), 94.);
+        assert_eq!(scrolled_to(0., 70., 142., 700., 6.), 0.);
     }
 }

@@ -456,3 +456,14 @@ not done or not verified. Things worth knowing before changing code:
 - Light theme seen the same way afterwards (four captures: folder and file, first menu and "More options"): all
   rows and other apps' pictures read clearly. Not checked in either theme: scrolling a "More options" list that is
   taller than the window.
+
+## 0.2.2: a menu taller than the window follows the keyboard (2026-12-28)
+
+- Found by `scripts/diag/menu-scroll.ps1` (a folder's "More options" in a 760 px window): the highlight moved to
+  rows below the window edge and the list stayed put. The card already scrolled by the wheel.
+- Fix: `Workspace::menu_scroll` (a `ScrollHandle` on the card); `move_menu` scrolls just far enough
+  (`ui/menu.rs` `row_span`, `scrolled_to`, unit tested; `row_span` must mirror `render_menu`'s layout); a new
+  list (submenu, Back, new menu) starts at its top (`menu_shown`, in `render`); a 3 px bar at the right edge shows
+  the place when the list is taller than the window.
+- Seen in captures, dark theme: last row, back up, wrap to Back, six wheel notches with the pointer resting on
+  the list. Not seen: the light theme's bar, dragging the bar (it is a sign only, not a control).

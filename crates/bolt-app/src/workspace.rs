@@ -305,6 +305,9 @@ pub struct Workspace {
     pub dialog: Option<Dialog>,
     pub menu: Option<crate::ui::menu::MenuState>,
     pub menu_focus: FocusHandle,
+    /// Scrolls a menu taller than the window; `menu_shown` tells when another list is showing, to start at its top.
+    pub menu_scroll: ScrollHandle,
+    pub menu_shown: (u64, usize, bool),
     pub(crate) menu_token: u64,
     /// A press on an already-selected row: the selection collapses to it on
     /// release, unless the press turned into a drag.
@@ -852,6 +855,8 @@ impl Workspace {
             dialog: None,
             menu: None,
             menu_focus: cx.focus_handle(),
+            menu_scroll: ScrollHandle::new(),
+            menu_shown: (0, 0, false),
             menu_token: 0,
             pending_collapse: None,
             item_pressed: false,
@@ -2216,6 +2221,14 @@ impl Render for Workspace {
         self.glides.begin_frame();
         // Highlights driven by the keyboard as well as the pointer follow the active item.
         let menu_active = self.menu.as_ref().and_then(|menu| menu.active);
+        // Another list in the menu (a submenu, the way back, a new menu) starts at its top.
+        let shown = self
+            .menu
+            .as_ref()
+            .map_or((0, 0, false), |m| (m.token, m.items.len(), m.root.is_some()));
+        if std::mem::replace(&mut self.menu_shown, shown) != shown {
+            self.menu_scroll.set_offset(point(px(0.), px(0.)));
+        }
         self.glides.follow(crate::ui::glide::MENU, menu_active);
         let palette_active = self.palette.as_ref().map(|palette| palette.active);
         self.glides.follow(crate::ui::glide::PALETTE, palette_active);

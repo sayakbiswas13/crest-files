@@ -946,6 +946,8 @@ impl Workspace {
             .is_some_and(|p| resident::asks_for_bin(&p.to_string_lossy()));
         let start = start.filter(|_| !start_bin);
         this.open_tab(start.unwrap_or_else(home_dir), window, cx);
+        // Wakes other apps' right-click entries now, so the first menu opened already has them all.
+        bolt_core::menu::warm(home_dir());
         if start_bin {
             this.show_bin(cx);
         }

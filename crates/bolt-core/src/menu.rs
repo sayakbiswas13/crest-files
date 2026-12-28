@@ -469,6 +469,35 @@ unsafe fn read_items(menu: HMENU, source: &IContextMenu, depth: u32) -> Vec<Shel
     items
 }
 
+/// When the shell's menu was last read in this process.
+static LAST_READ: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+/// A read this long after the one before is treated like a first read.
+const WAKE_AFTER: Duration = Duration::from_secs(45);
+
+/// Measured on Windows 11 build 26300 with `examples/menuprobe` (the docs say nothing of it): the first read
+/// of the shell's menu in a process comes back without the entries of packaged apps (Terminal, VS Code,
+/// NectarLink); a second read, even at once, has them, and they were still there after 30 s without a read.
+/// Longer rests were not measured, so a read after [`WAKE_AFTER`] is woken again.
+fn needs_waking() -> bool {
+    stale(LAST_READ.lock().ok().and_then(|last| *last).map(|at| at.elapsed()))
+}
+
+fn stale(since_last: Option<Duration>) -> bool {
+    since_last.is_none_or(|age| age > WAKE_AFTER)
+}
+
+fn note_read() {
+    if let Ok(mut last) = LAST_READ.lock() {
+        *last = Some(std::time::Instant::now());
+    }
+}
+
+/// Reads the shell's menu for `path` on a thread of its own and throws the result away, so that the first
+/// menu the user opens already has every entry. For the app's start.
+pub fn warm(path: PathBuf) {
+    query(0, vec![path], false, |_, chooser| drop(chooser), |_| {});
+}
+
 /// Reads the shell's menu entries for `paths` so the app can draw them itself.
 ///
 /// `on_ready` receives the entries and a chooser: send an entry's `id` to run
@@ -520,10 +549,20 @@ unsafe fn query_on_thread(
         let folder: IShellFolder = SHBindToParent(pidls.0[0], None)?;
         let children: Vec<*const ITEMIDLIST> = pidls.0.iter().map(|&p| ILFindLastID(p) as *const _).collect();
         let owner = HWND(owner as *mut _);
+        let flags = CMF_NORMAL | CMF_CANRENAME | if extended { CMF_EXTENDEDVERBS } else { 0 };
+        // The first read in a while leaves out what packaged apps add (see `needs_waking`): read once and
+        // throw it away, so the read that is shown has them.
+        if needs_waking() {
+            let waker: IContextMenu = folder.GetUIObjectOf(owner, &children, None)?;
+            if let Ok(scratch) = CreatePopupMenu() {
+                let _ = waker.QueryContextMenu(scratch, 0, FIRST_CMD, LAST_CMD, flags);
+                let _ = DestroyMenu(scratch);
+            }
+        }
         let source: IContextMenu = folder.GetUIObjectOf(owner, &children, None)?;
         let menu = CreatePopupMenu()?;
-        let flags = CMF_NORMAL | CMF_CANRENAME | if extended { CMF_EXTENDEDVERBS } else { 0 };
         source.QueryContextMenu(menu, 0, FIRST_CMD, LAST_CMD, flags).ok()?;
+        note_read();
         ACTIVE.with(|a| *a.borrow_mut() = (source.cast().ok(), source.cast().ok()));
         let items = read_items(menu, &source, 0);
 
@@ -575,6 +614,14 @@ unsafe fn query_on_thread(
 #[cfg(test)]
 mod tests {
     use super::{clean_label, straighten_alpha};
+
+    #[test]
+    fn a_first_read_and_one_after_a_long_rest_are_woken() {
+        use std::time::Duration;
+        assert!(super::stale(None));
+        assert!(!super::stale(Some(Duration::from_secs(30))));
+        assert!(super::stale(Some(Duration::from_secs(46))));
+    }
 
     #[test]
     fn alpha_is_straightened() {

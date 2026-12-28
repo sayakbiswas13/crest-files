@@ -90,11 +90,15 @@ pub enum MenuCmd {
     Shell(u32),
     /// Opens a submenu of such entries.
     Sub(Vec<ShellItem>),
+    /// "More options": the app's own less used rows (kept in [`MenuState::extra`]) and the rest of what
+    /// other apps add.
+    More(Vec<ShellItem>),
     Back,
     /// Placeholder rows such as "Loading".
     None,
 }
 
+#[derive(Clone)]
 pub struct MenuItem {
     pub glyph: Option<&'static str>,
     /// The picture another app supplied for its entry, shown instead of a glyph.
@@ -109,6 +113,8 @@ pub struct MenuItem {
     pub divider: bool,
     /// Shown as an icon button in the strip at the top instead of as a row.
     pub quick: bool,
+    /// Used now and then: shown under "More options", not in the first menu.
+    pub less: bool,
 }
 
 impl MenuCmd {
@@ -116,7 +122,12 @@ impl MenuCmd {
     pub fn opens_more(&self) -> bool {
         matches!(
             self,
-            MenuCmd::Sub(_) | MenuCmd::SortMenu | MenuCmd::ViewMenu | MenuCmd::GroupMenu | MenuCmd::NewMenu
+            MenuCmd::Sub(_)
+                | MenuCmd::More(_)
+                | MenuCmd::SortMenu
+                | MenuCmd::ViewMenu
+                | MenuCmd::GroupMenu
+                | MenuCmd::NewMenu
         )
     }
 }
@@ -135,6 +146,10 @@ pub struct MenuState {
     pub token: u64,
     /// Runs an entry from another app; dropping it lets the shell thread finish.
     pub chooser: Option<std::sync::mpsc::Sender<u32>>,
+    /// The app's own rows that live under "More options".
+    pub extra: Vec<MenuItem>,
+    /// "More options" is what is showing, so late entries from other apps go straight into it.
+    pub more_open: bool,
 }
 
 pub fn item(glyph: &'static str, label: &'static str, hint: &'static str, cmd: MenuCmd) -> MenuItem {
@@ -148,6 +163,7 @@ pub fn item(glyph: &'static str, label: &'static str, hint: &'static str, cmd: M
         disabled: false,
         divider: false,
         quick: false,
+        less: false,
     }
 }
 
@@ -163,17 +179,31 @@ pub fn note(label: &'static str) -> MenuItem {
         disabled: true,
         divider: true,
         quick: false,
+        less: false,
     }
 }
 
 /// Verbs the app already offers itself, so the shell's copies are left out.
 const OWN_VERBS: [&str; 8] = ["open", "cut", "copy", "paste", "delete", "rename", "properties", "link"];
 
+/// Windows' entries that the app's own rows already cover (matched by label: they carry no usable verb), and
+/// the entry of this app under its old name.
+const OWN_LABELS: [&str; 7] = [
+    "Pin to Quick access",
+    "Pin to Start",
+    "Add to Favourites",
+    "Add to Favorites",
+    "Copy as path",
+    "Share",
+    "Open in Rusty Files",
+];
+
 /// Entries from other apps, minus the ones the app provides itself.
 pub fn other_apps(items: Vec<ShellItem>) -> Vec<ShellItem> {
     let mut kept: Vec<ShellItem> = items
         .into_iter()
         .filter(|e| !OWN_VERBS.iter().any(|v| e.verb.eq_ignore_ascii_case(v)))
+        .filter(|e| !OWN_LABELS.iter().any(|l| e.label.eq_ignore_ascii_case(l)))
         .collect();
     kept.dedup_by(|a, b| a.separator && b.separator);
     while kept.first().is_some_and(|e| e.separator) {
@@ -183,6 +213,72 @@ pub fn other_apps(items: Vec<ShellItem>) -> Vec<ShellItem> {
         kept.pop();
     }
     kept
+}
+
+/// Entries of other apps shown in the first menu at most.
+const PROMOTED: usize = 4;
+
+/// Splits other apps' entries into the few shown in the first menu and the rest for "More options".
+///
+/// Shown first: what the user has picked before (`usage`: label and count), most picked first; then, while
+/// there is room, a terminal and a code editor, which is what a folder is most often opened with. Only plain
+/// entries qualify (no submenus, nothing greyed out). The entry that opens this app itself is dropped.
+/// `own_tools`: the menu already has the app's own terminal and editor rows, so theirs stay behind.
+pub fn promote(items: Vec<ShellItem>, usage: &[(String, u32)], own_tools: bool) -> (Vec<ShellItem>, Vec<ShellItem>) {
+    let tool = |label: &str| {
+        let label = label.to_ascii_lowercase();
+        if label.contains("terminal") {
+            2
+        } else if label.contains("with code") || label.contains("vs code") {
+            1
+        } else {
+            0
+        }
+    };
+    let mut ranked: Vec<(u32, u32, usize)> = Vec::new();
+    for (ix, entry) in items.iter().enumerate() {
+        if entry.separator || !entry.children.is_empty() || entry.disabled || entry.id == 0 {
+            continue;
+        }
+        let tool = tool(&entry.label);
+        if own_tools && tool > 0 {
+            continue;
+        }
+        let picked = usage
+            .iter()
+            .find(|(label, _)| *label == entry.label)
+            .map_or(0, |(_, n)| *n);
+        if picked > 0 || tool > 0 {
+            ranked.push((picked, tool, ix));
+        }
+    }
+    ranked.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(a.2.cmp(&b.2)));
+    ranked.truncate(PROMOTED);
+    let mut first = Vec::new();
+    for &(_, _, ix) in &ranked {
+        first.push(items[ix].clone());
+    }
+    let rest: Vec<ShellItem> = items
+        .into_iter()
+        .enumerate()
+        .filter(|(ix, entry)| !ranked.iter().any(|r| r.2 == *ix) && !entry.label.ends_with(crate::APP_NAME))
+        .map(|(_, entry)| entry)
+        .collect();
+    (first, other_apps(rest))
+}
+
+/// The rows of "More options": the app's own less used ones, then the rest of other apps' entries.
+pub fn more_rows(extra: &[MenuItem], others: &[ShellItem]) -> Vec<MenuItem> {
+    let mut rows = vec![item(crate::icons::BACK, "Back", "", MenuCmd::Back)];
+    rows.extend(extra.iter().cloned());
+    let own = rows.len();
+    rows.extend(shell_rows(others, false));
+    for at in [1, own] {
+        if let Some(row) = rows.get_mut(at) {
+            row.divider = true;
+        }
+    }
+    rows
 }
 
 fn render_image(icon: &bolt_core::menu::ShellIcon) -> Option<std::sync::Arc<RenderImage>> {
@@ -218,6 +314,7 @@ pub fn shell_rows(items: &[ShellItem], top_level: bool) -> Vec<MenuItem> {
             disabled: entry.disabled,
             divider: std::mem::take(&mut divider),
             quick: false,
+            less: false,
         });
     }
     rows
@@ -226,6 +323,10 @@ pub fn shell_rows(items: &[ShellItem], top_level: bool) -> Vec<MenuItem> {
 impl MenuItem {
     pub fn divider(mut self) -> Self {
         self.divider = true;
+        self
+    }
+    pub fn less(mut self) -> Self {
+        self.less = true;
         self
     }
     pub fn quick(mut self) -> Self {
@@ -477,5 +578,86 @@ impl Render for DragPreview {
             .text_size(theme::TEXT_BODY)
             .text_color(t.text)
             .child(self.label.clone())
+    }
+}
+
+#[cfg(test)]
+mod promote_tests {
+    use super::{ShellItem, promote};
+
+    fn entry(id: u32, label: &str) -> ShellItem {
+        ShellItem {
+            id,
+            label: label.into(),
+            ..Default::default()
+        }
+    }
+
+    fn labels(items: &[ShellItem]) -> Vec<&str> {
+        items
+            .iter()
+            .map(|i| if i.separator { "-" } else { i.label.as_str() })
+            .collect()
+    }
+
+    fn sample() -> Vec<ShellItem> {
+        let mut winrar = entry(0, "WinRAR");
+        winrar.children = vec![entry(9, "Add to archive")];
+        let mut greyed = entry(8, "Open with Code Insiders");
+        greyed.disabled = true;
+        vec![
+            entry(1, "Open in Crest Files"),
+            winrar,
+            entry(2, "Open in Terminal"),
+            entry(3, "Open with Code"),
+            ShellItem {
+                separator: true,
+                ..Default::default()
+            },
+            entry(4, "Open Git Bash here"),
+            entry(5, "Scan with Microsoft Defender..."),
+            entry(6, "Copy as path"),
+            entry(7, "Pin to Quick access"),
+            greyed,
+        ]
+    }
+
+    #[test]
+    fn a_terminal_and_an_editor_come_first_until_the_user_shows_what_they_use() {
+        let (first, rest) = promote(sample(), &[], false);
+        assert_eq!(labels(&first), ["Open in Terminal", "Open with Code"]);
+        // The app's own entry is gone, submenus and greyed entries stay behind, nothing is lost.
+        assert_eq!(
+            labels(&rest),
+            [
+                "WinRAR",
+                "-",
+                "Open Git Bash here",
+                "Scan with Microsoft Defender...",
+                "Open with Code Insiders"
+            ]
+        );
+        // What the user picks goes ahead of the defaults, most picked first.
+        let usage = [
+            ("Open Git Bash here".to_string(), 3),
+            ("Scan with Microsoft Defender...".to_string(), 1),
+        ];
+        let (first, _) = promote(sample(), &usage, false);
+        assert_eq!(
+            labels(&first),
+            [
+                "Open Git Bash here",
+                "Scan with Microsoft Defender...",
+                "Open in Terminal",
+                "Open with Code"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_menu_with_its_own_terminal_and_editor_rows_does_not_repeat_them() {
+        let (first, rest) = promote(sample(), &[("Open in Terminal".to_string(), 5)], true);
+        assert!(first.is_empty());
+        assert!(labels(&rest).contains(&"Open in Terminal"));
     }
 }

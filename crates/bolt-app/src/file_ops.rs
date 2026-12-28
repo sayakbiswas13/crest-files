@@ -145,6 +145,8 @@ pub enum OpMsg {
     ShellItems {
         token: u64,
         items: Vec<menu::ShellItem>,
+        /// What the user has picked from such entries before: label and count.
+        usage: Vec<(String, u32)>,
         chooser: std::sync::mpsc::Sender<u32>,
     },
 }
@@ -374,6 +376,8 @@ impl Workspace {
             title,
             items,
             root: None,
+            extra: Vec::new(),
+            more_open: false,
             active: None,
             token: self.menu_token,
             chooser: None,
@@ -513,22 +517,39 @@ impl Workspace {
                 }
             }
             OpMsg::StartRename => self.rename_selected(window, cx),
-            OpMsg::ShellItems { token, items, chooser } => {
+            OpMsg::ShellItems {
+                token,
+                items,
+                usage,
+                chooser,
+            } => {
+                use crate::ui::menu::{MenuCmd as C, more_rows, promote, shell_rows};
                 // Late results for a menu that has closed are dropped (which ends the shell thread).
                 if let Some(open) = self.menu.as_mut().filter(|m| m.token == token) {
-                    // Everything other apps add sits one step away, so the menu stays short.
-                    let others = crate::ui::menu::other_apps(items);
                     let top = open.root.as_mut().unwrap_or(&mut open.items);
-                    top.retain(|i| i.cmd != crate::ui::menu::MenuCmd::None);
-                    if !others.is_empty() {
+                    // A few entries of other apps join the first menu: the ones this user picks, else a
+                    // terminal and an editor. The rest sits one step away, so the menu stays short.
+                    let own_tools = top.iter().any(|i| i.cmd == C::Terminal);
+                    let (first, others) = promote(crate::ui::menu::other_apps(items), &usage, own_tools);
+                    top.retain(|i| i.cmd != C::None && !matches!(i.cmd, C::More(_)));
+                    let at = top
+                        .iter()
+                        .position(|i| i.cmd == C::Duplicate)
+                        .or_else(|| top.iter().position(|i| i.cmd == C::CopyPath))
+                        .unwrap_or(top.len());
+                    top.splice(at..at, shell_rows(&first, false));
+                    if !others.is_empty() || !open.extra.is_empty() {
                         let mut more = crate::ui::menu::item(
                             crate::icons::MORE,
                             "More options",
                             "\u{203A}",
-                            crate::ui::menu::MenuCmd::Sub(others),
+                            C::More(others.clone()),
                         );
                         more.divider = true;
                         top.push(more);
+                    }
+                    if open.more_open {
+                        open.items = more_rows(&open.extra, &others);
                     }
                     open.chooser = Some(chooser);
                     cx.notify();
@@ -784,6 +805,8 @@ impl Workspace {
             title: Some(tab.title.clone()),
             items,
             root: None,
+            extra: Vec::new(),
+            more_open: false,
             active: None,
             token: self.menu_token,
             chooser: None,
@@ -1592,7 +1615,7 @@ impl Workspace {
                 }
                 items.push(item(I::DUPLICATE, "Duplicate", "Ctrl+Alt+D", C::Duplicate).divider());
                 items.push(item(I::ZIP, "Compress to ZIP", "", C::Compress));
-                items.push(item(I::ZIP, "Compress to", "", C::CompressMenu));
+                items.push(item(I::ZIP, "Compress to", "", C::CompressMenu).less());
                 if archive {
                     items.push(item(I::UNZIP, "Extract to a new folder", "", C::Extract));
                 }
@@ -1604,9 +1627,9 @@ impl Workspace {
                     items.push(item(I::DUAL, "Move to other pane", "", C::ToOtherPane(true)));
                 }
                 items.push(item(I::COPY_PATH, "Copy path", "Ctrl+Shift+C", C::CopyPath).divider());
-                items.push(item(I::COPY, "Copy name", "", C::CopyName));
+                items.push(item(I::COPY, "Copy name", "", C::CopyName).less());
                 if single && !folder {
-                    items.push(item(I::HASH, "Copy SHA-256", "", C::Checksum));
+                    items.push(item(I::HASH, "Copy SHA-256", "", C::Checksum).less());
                     items.push(item(I::OPEN, "Open with\u{2026}", "", C::OpenWith).divider());
                     let ext = tab.listing.ext(entry as usize);
                     let printable =
@@ -1623,12 +1646,12 @@ impl Workspace {
                         items.push(item(I::DRIVE_DISC, "Mount", "", C::Verb("mount")));
                     }
                     items.push(item(I::SHARE, "Share", "", C::Verb("Windows.ModernShare")));
-                    items.push(item(I::STAR, "Add to Favourites", "", C::Verb("pintohomefile")));
+                    items.push(item(I::STAR, "Add to Favourites", "", C::Verb("pintohomefile")).less());
                 } else if single {
-                    items.push(item(I::PIN, "Pin to Quick access", "", C::Verb("pintohome")).divider());
-                    items.push(item(I::PIN, "Pin to Start", "", C::Verb("PinToStartScreen")));
+                    items.push(item(I::PIN, "Pin to Quick access", "", C::Verb("pintohome")).less());
+                    items.push(item(I::PIN, "Pin to Start", "", C::Verb("PinToStartScreen")).less());
                 }
-                items.push(item(I::FILE_LINK, "Create shortcut", "", C::CreateShortcut));
+                items.push(item(I::FILE_LINK, "Create shortcut", "", C::CreateShortcut).less());
                 if single {
                     items.push(item(I::PROPERTIES, "Properties", "Alt+Enter", C::Properties).divider());
                 }
@@ -1673,11 +1696,19 @@ impl Workspace {
         };
         self.menu_token += 1;
         let token = self.menu_token;
+        // Rows used now and then wait under "More options", which is there from the start for them.
+        let (extra, mut items): (Vec<_>, Vec<_>) = items.into_iter().partition(|i| i.less);
+        if !extra.is_empty() {
+            items.retain(|i| i.cmd != C::None);
+            items.push(item(I::MORE, "More options", "\u{203A}", C::More(Vec::new())).divider());
+        }
         self.menu = Some(MenuState {
             at,
             title,
             items,
             root: None,
+            extra,
+            more_open: false,
             active: None,
             token,
             chooser: None,
@@ -1697,7 +1728,14 @@ impl Workspace {
                 paths,
                 modifiers.shift,
                 move |items, chooser| {
-                    let _ = tx.send_blocking(OpMsg::ShellItems { token, items, chooser });
+                    // Read here, on the menu's own thread: the file is small but it is still the disk.
+                    let usage = bolt_core::menu_usage::load();
+                    let _ = tx.send_blocking(OpMsg::ShellItems {
+                        token,
+                        items,
+                        usage,
+                        chooser,
+                    });
                 },
                 move |outcome| {
                     let msg = match outcome {
@@ -1737,8 +1775,20 @@ impl Workspace {
         // Submenus swap the rows in place; everything else closes the menu.
         match &cmd {
             C::None => return,
+            C::More(others) => {
+                if let Some(menu) = &mut self.menu {
+                    let rows = crate::ui::menu::more_rows(&menu.extra, others);
+                    let previous = std::mem::replace(&mut menu.items, rows);
+                    menu.root.get_or_insert(previous);
+                    menu.more_open = true;
+                    menu.active = None;
+                    cx.notify();
+                }
+                return;
+            }
             C::Sub(children) => {
                 if let Some(menu) = &mut self.menu {
+                    menu.more_open = false;
                     let mut rows = vec![item(crate::icons::BACK, "Back", "", C::Back)];
                     rows.extend(shell_rows(children, false));
                     if let Some(first) = rows.get_mut(1) {
@@ -1925,6 +1975,7 @@ impl Workspace {
                     && let Some(root) = menu.root.take()
                 {
                     menu.items = root;
+                    menu.more_open = false;
                     menu.active = None;
                     cx.notify();
                 }
@@ -2045,6 +2096,15 @@ impl Workspace {
                 if let Some(chooser) = &menu.chooser {
                     let _ = chooser.send(id);
                 }
+                // Remembered, off this thread, so entries this user picks move into the first menu.
+                let picked = menu
+                    .items
+                    .iter()
+                    .chain(menu.root.iter().flatten())
+                    .find(|i| i.cmd == C::Shell(id));
+                if let Some(label) = picked.map(|i| i.label.to_string()) {
+                    std::thread::spawn(move || bolt_core::menu_usage::record(&label));
+                }
             }
             C::ToggleColumn(ix) => {
                 if let Some(wanted) = self.cols_wanted.get_mut(ix) {
@@ -2067,6 +2127,7 @@ impl Workspace {
             C::View(mode) => self.set_view_mode(mode, cx),
             C::Deep => self.toggle_deep(window, cx),
             C::Sub(_)
+            | C::More(_)
             | C::SortMenu
             | C::ViewMenu
             | C::GroupMenu
@@ -2256,6 +2317,8 @@ impl Workspace {
             title: path.file_name().map(|name| name.to_string_lossy().into_owned().into()),
             items,
             root: None,
+            extra: Vec::new(),
+            more_open: false,
             active: None,
             token: self.menu_token,
             chooser: None,
@@ -2280,6 +2343,8 @@ impl Workspace {
             title: Some("Columns".into()),
             items,
             root: None,
+            extra: Vec::new(),
+            more_open: false,
             active: None,
             token: self.menu_token,
             chooser: None,
@@ -2319,6 +2384,8 @@ impl Workspace {
             title: Some(title.into()),
             items,
             root: None,
+            extra: Vec::new(),
+            more_open: false,
             active: None,
             token: self.menu_token,
             chooser: None,

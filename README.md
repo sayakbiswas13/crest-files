@@ -68,8 +68,9 @@ and keeps it as your file manager if it was. Shortcuts you made yourself to `rus
   `ext:pdf`, `size:>10mb`, `date:today`, and `content:words` to search inside text files.
 - **Safe file operations** through Windows' own `IFileOperation`: delete goes to the Recycle Bin, permanent delete
   always asks, nothing is overwritten silently, and moves, renames and copies can be undone.
-- **A themed right-click menu** with other apps' entries under "More options", plus extras: copy path, copy
-  SHA-256, compress to ZIP, extract, open in Terminal or VS Code, group into a folder.
+- **A themed right-click menu** that stays short: what you use most up front, including the entries of other
+  apps that you actually pick (a terminal and a code editor to begin with), and the rest one step away under
+  "More options". Extras: copy path, copy SHA-256, compress to ZIP, extract, group into a folder.
 - **Preview panel and quick preview (Space):** pictures, text, PDF first page, Office text.
 - **Recycle Bin page**, pinned folders, recent folders, per-folder view and sort memory.
 - **Stays resident in the tray** and reopens from a hotkey; can take over Win+E and "Show in folder" from browsers.

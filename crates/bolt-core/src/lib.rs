@@ -11,6 +11,7 @@ pub mod format;
 pub mod fs;
 pub mod listing;
 pub mod menu;
+pub mod menu_usage;
 pub mod network;
 pub mod ops;
 pub mod path;

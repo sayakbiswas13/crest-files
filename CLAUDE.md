@@ -428,3 +428,26 @@ not done or not verified. Things worth knowing before changing code:
   demo is now nine stills, not a recorded clip. Found on the way: Ctrl+Shift+digit (the view shortcuts) does not
   arrive through SendKeys, so the grid is set as a saved setting; a background script needs a key press of its
   own before `SetForegroundWindow` is honoured.
+
+## 0.2.1: right-click menu, entries that came late and a smarter first menu (2026-12-28)
+
+- The user: "Open with Code", "Open in Terminal" and the NectarLink entry showed in "More options" only after
+  5-10 s. Measured with `cargo run -p bolt-core --example menuprobe -- PATH [ROUNDS] [GAP_MS]` (read-only, nothing
+  chosen): the FIRST read of the shell's menu in a process comes back without the entries of packaged apps (24
+  entries, 380-420 ms); a second read, even at once, has them (28, about 90 ms), and they were still there after
+  30 s without a read. Not in the docs; build 26300. The old code read once per menu, so the first menu after a
+  start (and the app is resident) lacked them until a later right-click.
+- Fix (`bolt-core/src/menu.rs`): `needs_waking` / `stale`: a read with none before it, or more than 45 s after
+  the last (longer rests were not measured), is done twice and the first thrown away; `menu::warm` does one read
+  at start on its own thread. After: 28 entries on the first read (553 ms once, 90-100 ms after).
+- The user also: not everything belongs under "More options", and the first menu should fit the context. Now
+  (`ui/menu.rs`): rows marked `.less()` (Compress to, Copy name, Copy SHA-256, Pin to Quick access, Pin to Start,
+  Add to Favourites, Create shortcut) sit under "More options" (`MenuState::extra`, `more_rows`); `promote` puts
+  up to 4 of other apps' plain entries into the first menu: the ones this user has picked before (most picked
+  first), then a terminal and a code editor. Picks are counted by label in `menu-usage.txt` in the settings folder
+  (`bolt-core/src/menu_usage.rs`, read on the menu thread, written on a thread of its own; local only).
+  `OWN_LABELS` drops Windows' rows the app already has, and the app's own entry. Unit tests in both files.
+- Seen in captures (`scripts/diag/menu-shots.ps1`, a scratch folder, keys only to the app's window): on the first
+  right-click 1.5 s after start the folder menu has Open in Terminal and Open with Code, the file menu Open with
+  Code, and "More options" has WinRAR, NectarLink, 7-Zip, Git and the rest. NOT tested: choosing an entry and
+  seeing it move up next time (the counting is unit tested only); several items selected; the light theme.
